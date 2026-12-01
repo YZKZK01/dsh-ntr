@@ -38,6 +38,11 @@ export interface AcpMenuProps {
    * for a name.
    */
   searchable?: boolean
+  /**
+   * A tight presentation for short single-axis lists (the mode picker): no
+   * header, smaller width/rows, matching the size of the old inline popover.
+   */
+  compact?: boolean
   onPick(itemId: string, sectionId: string): void
   onClose(): void
   /** Bilingual resolver (`acp.label`); the browser locale is the fallback. */
@@ -115,7 +120,7 @@ const NO_SECTIONS: readonly AcpMenuSection[] = []
  * above the list. Every row is rendered and the body scrolls; short menus keep
  * their previous appearance and behavior.
  */
-export function AcpMenu({ model, anchor, searchable: forceSearch, onPick, onClose, label = browserLabel }: AcpMenuProps) {
+export function AcpMenu({ model, anchor, searchable: forceSearch, compact = false, onPick, onClose, label = browserLabel }: AcpMenuProps) {
   const rootRef = useRef<HTMLDivElement>(null)
   const bodyRef = useRef<HTMLDivElement>(null)
   const searchRef = useRef<HTMLInputElement>(null)
@@ -303,7 +308,7 @@ export function AcpMenu({ model, anchor, searchable: forceSearch, onPick, onClos
   const empty = view.sections.every(section => section.items.every(item => item.pinned === true))
 
   return (
-    <div ref={rootRef} className="ntr-acp-menu">
+    <div ref={rootRef} className={`ntr-acp-menu${compact ? ' is-compact' : ''}`}>
       <div className="ntr-acp-menu-head">
         <span className="ntr-acp-menu-title">{model.title}</span>
         {model.loading && <span className="ntr-acp-menu-spin" aria-hidden>…</span>}

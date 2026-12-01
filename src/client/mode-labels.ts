@@ -87,8 +87,3 @@ export function planApprovalHint(preferZh: boolean): string {
 export function answerOnlyModeName(preferZh: boolean): string {
   return preferZh ? '仅回答' : 'Answer only'
 }
-
-/** One-line explanation shown under the answer-only menu row. */
-export function answerOnlyModeHint(preferZh: boolean): string {
-  return preferZh ? '只读：只回答、不执行修改或命令' : 'Read-only: answers only, never edits or runs commands'
-}

@@ -942,8 +942,6 @@ export function menuFor(kind: AcpMenuKind, context: MenuContext): {
   if (kind === 'mode') {
     return {
       title: acp.label('agent 模式', 'agent mode'),
-      // One short line: the answer-only row is the only plugin-level value here.
-      note: acp.label('模式由 agent 定义；「仅回答」是插件的只读档。', 'Modes are the agent\'s own; "Answer only" is the plugin\'s read-only pick.'),
       sections: [modeSection(context)],
       ...errorField,
     }
@@ -1099,6 +1097,7 @@ export function AcpSessionMenu(props: AcpClusterProps) {
   return (
     <AcpMenu key={menu.kind}
       model={model} label={acp.label} searchable={menu.kind === 'model' || menu.kind === 'agent'}
+      compact={menu.kind === 'mode'}
       anchor={menu.trigger}
       onPick={(itemId, sectionId) => {
         if (busy) return

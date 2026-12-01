@@ -8,7 +8,7 @@
 import type { AcpChatInjected, AcpMenuItem, AcpMenuSection } from './acp-ui.tsx'
 import type { AcpConversationChoice, AgentCatalogResult, ChatSessionView } from '../protocol.ts'
 import { ANSWER_ONLY_MODE_ID, isAnswerOnlyModeId, isPlanExitToolName, resolveReadOnlyModeId } from '../protocol.ts'
-import { answerOnlyModeHint, answerOnlyModeName, bilingualModeOption } from './mode-labels.ts'
+import { answerOnlyModeName, bilingualModeOption } from './mode-labels.ts'
 import { modeInForce } from './composer-mode.tsx'
 
 /** Fields the mode picker adds to the shared `MenuContext`. */
@@ -72,7 +72,6 @@ export function modeSection(context: { acp: AcpChatInjected['acp'] } & ModeMenuF
   items.push({
     id: ANSWER_ONLY_MODE_ID,
     label: preferZh ? `${answerOnlyModeName(true)}（Answer only）` : `${answerOnlyModeName(false)}（仅回答）`,
-    detail: answerOnlyModeHint(preferZh),
     active: isAnswerOnlyModeId(inForce),
     ...(context.answerOnlySupported === true ? {} : { disabled: true }),
   })
