@@ -23,7 +23,7 @@ import type {
 import type {
   AcpAgentCatalog, AcpAgentDef, AcpApprovalDeadlines, AcpConversationChoice, AcpPresetStatus, AcpTagHalo, AgentCatalogResult, AgentProbeModelsResult, AgentSaveMode, AgentSaveResult, AgentSkillsResult, AgentTestResult, AgentView, ChatSessionView, ChatTranscriptView, DetectedAgentInfo, GenerateOptions,
   LlmResolvedModelInfo,
-  AcpIdleRelease, ActiveTurnView, ApprovalDeadlineKey, ApprovalDeadlinePatch, PermissionTimeoutMode, PluginReleaseNotes, PluginUpdateState, SaveGateFlushResult, SaveGateStatus, SessionView, StreamChunk,
+  AcpIdleRelease, ActiveTurnView, ApprovalDeadlineKey, ApprovalDeadlinePatch, PermissionTimeoutMode, PlanRevision, PluginReleaseNotes, PluginUpdateState, SaveGateFlushResult, SaveGateStatus, SessionView, StreamChunk,
   AcpDelegateAgentDefaults, AcpDelegateConfig, AcpDelegatePolicy, AcpDelegateSettings, AcpStartSessionOpts, DelegateGuidance, DelegateSetPayload,
   SubagentDetailResult, SubagentRecord,
 } from '../protocol.ts'
@@ -569,15 +569,10 @@ export class BridgeManager {
 
   /**
    * Wire the host's chat-agent lookup, so an IDLE background drain can wake the
-   * conversation it belongs to.
-   *
-   * A CodeBuddy background drain runs after the prompt response (its documented
-   * `unsolicitedTurn` shape), so under the default "settle at the response"
-   * there is no driver step for its prose. The only entry into the chat plane
-   * is a driver step: the manager injects one hidden user message through the
-   * host agent's `followup` and the adapter answers it locally with the
-   * collected report (no ACP prompt — the agent already produced the text).
-   * An absent resolver degrades to the old transcript-only behavior.
+   * conversation it belongs to. A CodeBuddy background drain runs after the
+   * prompt response, so there is no driver step for its prose; the manager
+   * injects one hidden user message and the adapter answers it locally with the
+   * collected report. Absent resolver → old transcript-only behavior.
    */
   setDshAgentResolver(resolver?: (dshSessionId: string) => DshAgentLike | undefined): void {
     this.subagents.setDshAgentResolver(resolver)
@@ -666,6 +661,11 @@ export class BridgeManager {
    */
   chatSessions(dshSessionId: string): ChatSessionView[] {
     return this.registry.chatSessions(dshSessionId)
+  }
+
+  /** One captured plan revision's markdown (`session/plan-get`); see the registry. */
+  planRevision(dshSessionId: string, revisionId: string): PlanRevision | undefined {
+    return this.registry.planRevision(dshSessionId, revisionId)
   }
 
   /**

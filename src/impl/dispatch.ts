@@ -12,7 +12,7 @@
 
 import type {
   AcpAgentDef, AcpApprovalDeadlines, AcpConversationChoice, AcpDelegateSettings, AcpIdleRelease, AcpPresetStatus, AcpTagHalo, AcpEvent, ActiveTurnView, AgentCatalogResult, AgentProbeModelsResult, AgentSaveMode, AgentSaveResult, AgentSkillsResult, AgentTestResult,
-  AgentView, ApprovalDeadlinePatch, ChatSessionView, ChatTranscriptView, DelegateSetPayload, DetectedAgentInfo, PermissionOutcome, PermissionOptionView, PermissionTimeoutMode, PluginReleaseNotes, PluginUpdateState, RpcResult,
+  AgentView, ApprovalDeadlinePatch, ChatSessionView, ChatTranscriptView, DelegateSetPayload, DetectedAgentInfo, PermissionOutcome, PermissionOptionView, PermissionTimeoutMode, PlanRevision, PluginReleaseNotes, PluginUpdateState, RpcResult,
   SaveGateFlushResult, SaveGateStatus, SubagentDetailResult,
 } from '../protocol.ts'
 import { DEFAULT_MODE_MAX, DEFAULT_SAVE_GATE_TIMEOUT_MS, DEFAULT_SESSION_TITLE_PREFIX, DEFAULT_TAG_HALO, pluginReleaseUrl } from '../protocol.ts'
@@ -183,6 +183,12 @@ export interface AcpManager {
    * diffs) in its own view tab. Read-only: never spawns, never resumes.
    */
   chatTranscripts?(dshSessionId: string, afterSeq?: number): ChatTranscriptView[]
+  /**
+   * One captured plan revision's markdown (`session/plan-get`). Read-only; an
+   * unknown or trimmed revision answers undefined and the browser shows the
+   * "已清理" state instead of failing.
+   */
+  planRevision?(dshSessionId: string, revisionId: string): PlanRevision | undefined
   /**
    * Raw transcript entries for ONE external worker, read on demand by the
    * subagent panel's detail view. Addressed by chat session + catalog child id
@@ -456,6 +462,13 @@ export async function dispatchRpc(manager: AcpManager, endpoint: string, payload
       }
       case 'sessions/list':
         return ok({ sessions: manager.sessions() })
+      case 'session/plan-get': {
+        const dshSessionId = str(body, 'dshSessionId', 128)
+        const revisionId = str(body, 'revisionId', 256)
+        if (manager.planRevision === undefined) return ok({})
+        const revision = manager.planRevision(dshSessionId, revisionId)
+        return ok(revision === undefined ? {} : { revision })
+      }
       case 'session/chat-list': {
         // Validate before the optional call: `manager.chatSessions?.(str(...))`
         // would short-circuit the arguments away on a manager without the

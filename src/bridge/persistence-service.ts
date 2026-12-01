@@ -24,6 +24,7 @@ import type {
   AcpConversationChoice,
   SubagentRecord,
 } from '../protocol.ts'
+import { normalizePlanRevisions } from '../protocol.ts'
 import type { PersistedChatSession } from './types.ts'
 import type { PersistedSettings } from './settings-service.ts'
 import type { LiveSession } from './turn-stream.ts'
@@ -325,9 +326,10 @@ export class PersistenceService {
       if (typeof dshSessionId !== 'string' || dshSessionId === '') continue
       if (typeof cwd !== 'string') continue
       if (!defs.has(agentId)) continue
-      const { title, modelId, reasoningEffort, modes, usage, burst, hasHistory } = record as {
-        title?: unknown; modelId?: unknown; reasoningEffort?: unknown; modes?: unknown; usage?: unknown; burst?: unknown; hasHistory?: unknown
+      const { title, modelId, reasoningEffort, modes, plans, usage, burst, hasHistory } = record as {
+        title?: unknown; modelId?: unknown; reasoningEffort?: unknown; modes?: unknown; plans?: unknown; usage?: unknown; burst?: unknown; hasHistory?: unknown
       }
+      const restoredPlans = normalizePlanRevisions(plans)
       sessions.push({
         sessionId,
         acpSessionId,
@@ -340,6 +342,7 @@ export class PersistenceService {
           : {}),
         ...(typeof reasoningEffort === 'string' && reasoningEffort !== '' ? { reasoningEffort } : {}),
         ...(isPersistedModes(modes) ? { modes } : {}),
+        ...(restoredPlans === undefined ? {} : { plans: restoredPlans }),
         ...(isPersistedUsage(usage) ? { usage } : {}),
         ...(isPersistedBurst(burst) ? { burst } : {}),
         ...(hasHistory === true ? { hasHistory: true } : {}),

@@ -1,4 +1,4 @@
-import type { PermissionTimeoutMode, SessionView, SubagentStatus } from '../protocol.ts'
+import type { PermissionTimeoutMode, PlanRevision, SessionView, SubagentStatus } from '../protocol.ts'
 
 /** What the composer showed for an agent before a conversation picked it. */
 export interface DisplayedChatDefaults {
@@ -373,6 +373,8 @@ export interface PersistedChatSession {
   modelId?: string
   reasoningEffort?: string
   modes?: SessionView['modes']
+  /** Plan revisions captured from plan mode (oldest first, newest last). */
+  plans?: PlanRevision[]
   usage?: SessionView['usage']
   burst?: SessionView['burst']
   hasHistory?: boolean

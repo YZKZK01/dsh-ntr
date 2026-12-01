@@ -30,6 +30,7 @@ import type {
   ChatTranscriptView,
   SubagentRecord,
 } from '../protocol.ts'
+import { planRevisionMeta } from '../protocol.ts'
 import type { PersistedChatSession } from './types.ts'
 import { isPerSessionAgent } from './identity.ts'
 import { forkRowInfo, persistedChatSession, snapshot } from './shape.ts'
@@ -220,6 +221,7 @@ export class SessionRegistryService {
         ...(session.modelId === undefined ? {} : { modelId: session.modelId }),
         ...(session.reasoningEffort === undefined ? {} : { reasoningEffort: session.reasoningEffort }),
         ...(session.modes === undefined ? {} : { modes: session.modes }),
+        ...(session.plans === undefined ? {} : { plans: session.plans.map(planRevisionMeta) }),
         ...(session.availableCommands === undefined ? {} : { availableCommands: session.availableCommands }),
         ...(session.usage === undefined ? {} : { usage: session.usage }),
         ...(session.burst === undefined ? {} : { burst: session.burst }),
@@ -230,6 +232,20 @@ export class SessionRegistryService {
       })
     }
     return out
+  }
+
+  /**
+   * One captured plan revision's full markdown (`session/plan-get`), or
+   * `undefined` when the conversation no longer stores it (trimmed history).
+   * Read-only: never resumes or spawns.
+   */
+  planRevision(dshSessionId: string, revisionId: string): import('../protocol.ts').PlanRevision | undefined {
+    for (const session of this.dshSessionMap.values()) {
+      if (session.dshSessionId !== dshSessionId || lifecycleOf(session) === 'closed') continue
+      const revision = session.plans?.find(entry => entry.id === revisionId)
+      if (revision !== undefined) return revision
+    }
+    return undefined
   }
 
   /**

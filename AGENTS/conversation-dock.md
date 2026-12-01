@@ -39,6 +39,15 @@ agent 因配额拒绝本轮时，`conversation.input.dock` 的第三条目 `Quot
 - **瞬态**：宿主在下一条非限流响应与每个生命周期边界（close / release / resume / forceReset）清掉它并广播 `session/meta`，横幅随之消失；它**绝不**落进 `agents.json` 的 `chatSessions`。注册 `order: 30`（权限卡 10、释放横幅 20 之后），**无条件注册 + 组件自门禁**，与权限卡同 pattern——**不要**改挂 `syncAcpMode` 的 `holdAuxEntries`（那是 `list` 投影槽的规矩，见 [ui.md §7](./ui.md)）。
 - 宽度复用 InputBar 公式（`.ntr-quota-banner`），配色走仓库既有的 `state-error-tertiary` 底 / `state-error-primary` 前景（与 `panel.tsx` 的日志错误行同一对，`var()` 里带 fallback）。`src/` 与 `node_modules/@deepseek-ai/` 里都 grep 不到 `state-danger-*`，宿主 bundle 本身也只引用 `state-error-primary`——所以「宿主有 danger 档」这一条我核实不了，写成约定而非事实；宿主真新增 danger 档 token 时再改（约束 34）。
 
+### 10.3 计划卡（`acp-plan`，同座）与侧栏计划文档
+
+NTR 计划模式产出计划后，输入框上方出现 `PlanDock`（`src/client/plan-dock.tsx`，order 5）：最新版标题 + `计划 · vN · Markdown` + `打开`，多版本时带版本下拉；`×` 只隐藏当前版本（sessionStorage 按 dshSessionId 记 id），新版本自动重新出现。**不自动打开侧栏**（用户决策）。打开/切版本走 `openPlan(revisionId, title)`（`src/client/plan-wiring.ts`），把 `dsh-resource://ntr-plan/<dshSessionId>/<revisionId>/<title>` 交给 `ctx.sidebarRight.openResource`。
+
+- **版本化**：host 在 `ExitPlanMode` 询问出现时捕获计划（`src/bridge/plan-document.ts`：ask 参数 → 本轮连续助手正文 → ACP plan 条目清单兜底），同一 markdown 去重；每会话最多 `PLAN_HISTORY_LIMIT`(10) 版、单版 ≤64KB、总量 ≤512KB，超限淘汰最旧版本。全量正文持久化在 `agents.json` 的 `chatSessions[].plans`，`SessionView` / `ChatSessionView` 只下发元数据；正文经新 RPC `session/plan-get` 按 `(dshSessionId, revisionId)` 读取，已清理的版本返回空、文档页显示「已清理」。
+- **侧栏 tab 是可选宿主能力**：`plan-wiring.ts` 只有 `ctx.get('sidebarRightTabs')` 存在时才注册 `ntr-plan` 类型与 `sidebar.right.pane.tab` 键位；缺侧栏的宿主上卡片仍在，只是打开无目标。tab 类型 `priority: 'extension'`、pattern 只认 `dsh-resource://ntr-plan/**`，与原生 plan/文件预览互不抢占。
+- **计划正文用宿主 Markdown 渲染器**（`MarkdownText`，代码块可复制；mermaid 围栏由已安装的 mermaid 插件在同一容器里渲染）；旧宿主没有该导出时退化为 `<pre>` 原文，不白屏。
+- `session/meta` 携带 plans 元数据，浏览器 `withSessionPlans`（`src/client/store/plan-sync.ts`）实时补进 chat 行，卡片无需等下一次 `chat-list`。
+
 ## 代码索引
 
 | 主题 | 位置 |
@@ -46,3 +55,4 @@ agent 因配额拒绝本轮时，`conversation.input.dock` 的第三条目 `Quot
 | 权限卡 | `src/client/permission-dock.tsx` · `PermissionDock` / `PermissionAskCard`；`src/client/store/permission.ts` · `permissionsForSession` / `deadlineRemainingLabel`；`src/client/index.tsx` · `acp-permissions` 注册处 |
 | 释放横幅 | `src/client/released-banner.tsx` · `ReleasedBanner` / `releasedBannerVisible`；`src/client/store/chat-sessions.ts` · `resumeChatSession`；`src/client/store/blocks.ts` · `withSessionReleased`；`src/client/index.tsx` · `acp-released-banner` 注册处 |
 | 限流横幅 | `src/client/quota-banner.tsx` · `QuotaBanner` / `quotaRefusalMessage`；`src/client/index.tsx` · `acp-quota-banner` 注册处；`src/bridge/shape.ts` · `agentRefusalDetail` / `snapshot` 的 `quotaRefusal` |
+| 计划卡 / 侧栏计划文档 | `src/client/plan-dock.tsx` · `PlanDock`；`src/client/plan-pane.tsx` · `PlanPane` / `planAddress` / `parsePlanAddress`；`src/client/plan-wiring.ts` · `installPlanWiring`；`src/bridge/plan-document.ts` · `capturePlanRevision`；`src/bridge/ask-hooks.ts` · `interceptModeAsk`；`src/impl/dispatch.ts` · `session/plan-get` |

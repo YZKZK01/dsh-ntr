@@ -110,6 +110,12 @@ export interface SessionView {
   /** The agent's slash commands, every field it declared — not just the two the picker draws. */
   availableCommands?: Array<{ name: string; description?: string; [key: string]: unknown }>
   plan?: unknown[]
+  /**
+   * Plan revisions captured from this session's plan mode, METADATA only (the
+   * markdown body is read through `session/plan-get`). Oldest first; the last
+   * entry is the newest version.
+   */
+  plans?: import('./plans.ts').PlanRevisionMeta[]
   usage?: { used: number; size: number; cost?: { amount: number; currency: string } }
   /** Measurable burst aggregate over this session's turns; absent until measured. */
   burst?: SessionBurst

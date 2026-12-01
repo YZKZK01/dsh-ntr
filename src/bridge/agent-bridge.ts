@@ -42,6 +42,7 @@ import type {
   SessionView,
 } from '../protocol.ts'
 import { applySessionMode, settleApprovedPlanAsk } from './plan-approval.ts'
+import { interceptModeAsk } from './ask-hooks.ts'
 import { mergeUsageSample } from '../usage.ts'
 import {
   PLUGIN_VERSION,
@@ -394,26 +395,13 @@ export class AgentBridge {
   }
 
   /**
-   * Release a READY agent that has been quiet for a full window. The window is
-   * {@link currentIdleTimeoutMs}: the short probe window for a child that has
-   * never hosted a session (model-catalog probes and post-save probes spawn
-   * exactly such children, see {@link probeConfigOptions}), the agent's own
-   * residency window once a real session has landed.
-   *
-   * Scoped to bridges with no ACTIVE work, not merely no live session: an idle
-   * conversation should not keep a process resident forever. Releasing parks its
-   * sessions as `released` (not closed), and the next prompt resumes them on a
-   * fresh child through `session/load` — the same path a crash uses.
-   *
-   * `releaseAll` (not `stop`) is the right teardown: `stop` drops resumable
-   * records, which would destroy the context of sessions parked by an earlier
-   * crash just because this bridge went quiet.
-   *
-   * The teardown is SILENT by design: an idle release is the expected lifecycle
-   * of a resting process, not a fault — the panel's status simply falls back to
-   * "configured", and a notice would only train the user to ignore notices.
-   * Abnormal disappearances (crashes) surface through `session/released`
-   * events instead.
+   * Release a READY agent that has been quiet for a full window (see
+   * {@link currentIdleTimeoutMs}): the short probe window for a child that has
+   * never hosted a session, the agent's residency window once one has. Scoped to
+   * bridges with no ACTIVE work; released sessions are parked (not closed) and
+   * the next prompt resumes them through `session/load`, like a crash. The
+   * teardown is SILENT — an idle release is normal lifecycle; crashes surface
+   * through `session/released` instead.
    */
   private releaseIfIdle(): void {
     if (this.state !== 'ready') return
@@ -1855,6 +1843,15 @@ export class AgentBridge {
     // An ask is the agent speaking, not silence: the stall watchdog measures
     // from here, and the pending ask exempts the session anyway.
     session.lastAgentActivityAt = Date.now()
+    // Plugin-level modes own some asks before the card path (answer-only
+    // refuses everything; a plan submission is captured — see `ask-hooks.ts`).
+    const intercepted = interceptModeAsk({
+      agentId: this.def.id,
+      broadcast: event => this.hub.broadcast(event),
+      publishMeta: liveSession => this.publishMeta(liveSession),
+      sessionsDirty: () => this.onSessionsDirty?.(),
+    }, session, toolCall, permissionToolName(toolCall), options)
+    if (intercepted !== undefined) return intercepted
     // Read ONCE at ask start: a delegation policy on THIS session outranks the
     // bridge knobs; the pair then sticks even if settings rewrite mid-flight.
     const mode = session.permissionPolicy?.mode ?? this.permissionTimeoutMode

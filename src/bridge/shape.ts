@@ -1,4 +1,5 @@
 import type { AgentRefusalDetail, ChatSessionForkInfo, SessionView } from '../protocol.ts'
+import { planRevisionMeta } from '../protocol.ts'
 import type { PersistedChatSession } from './types.ts'
 import { codebuddyMetaOf, permissionToolName } from './turn-stream.ts'
 import type { LiveSession } from './turn-stream.ts'
@@ -215,6 +216,7 @@ function snapshot(session: LiveSession): SessionView {
     ...(session.configOptions !== undefined ? { configOptions: session.configOptions } : {}),
     ...(session.availableCommands !== undefined ? { availableCommands: session.availableCommands } : {}),
     ...(session.plan !== undefined ? { plan: session.plan } : {}),
+    ...(session.plans !== undefined ? { plans: session.plans.map(planRevisionMeta) } : {}),
     ...(session.usage !== undefined ? { usage: session.usage } : {}),
     ...(session.burst !== undefined ? { burst: session.burst } : {}),
     running: session.running,
@@ -255,6 +257,7 @@ function persistedChatSession(session: LiveSession): PersistedChatSession {
     ...(session.modelId === undefined ? {} : { modelId: session.modelId }),
     ...(session.reasoningEffort === undefined ? {} : { reasoningEffort: session.reasoningEffort }),
     ...(session.modes === undefined ? {} : { modes: session.modes }),
+    ...(session.plans === undefined ? {} : { plans: session.plans }),
     ...(session.usage === undefined ? {} : { usage: session.usage }),
     ...(session.burst === undefined ? {} : { burst: session.burst }),
     ...(session.hasHistory === true || session.transcript.since(0).length > 0 ? { hasHistory: true } : {}),

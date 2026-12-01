@@ -33,7 +33,7 @@ import type {
   AcpConversationChoice,
   LlmModelReasoningInfo,
 } from '../protocol.ts'
-import { PLAN_MODE_ID } from '../protocol.ts'
+import { PLAN_MODE_ID, isAnswerOnlyModeId, resolveReadOnlyModeId } from '../protocol.ts'
 import type { AcpModeResolver, DisplayedChatDefaults } from './types.ts'
 import { routeBindingRegistry } from './registries.ts'
 import type { LiveSession } from './turn-stream.ts'
@@ -492,7 +492,32 @@ export class ChatChoiceService {
     // back on whatever the agent starts with.
     if (choice.mode !== undefined) {
       const offered = session.modes?.availableModes ?? []
-      if (offered.length === 0 || offered.some(mode => mode.id === choice.mode)) {
+      // The synthetic answer-only pick resolves to the agent's own read-only
+      // mode; if this agent has none any more, clear the pick and warn instead
+      // of silently running in a writable mode.
+      if (isAnswerOnlyModeId(choice.mode)) {
+        const readOnly = resolveReadOnlyModeId(offered)
+        if (readOnly === undefined) {
+          session.answerOnly = false
+          this.patchChatChoice(dshSessionId, { mode: undefined })
+          this.host.hub.broadcast({
+            type: 'agent/notice', agentId: session.agentId, level: 'error',
+            text: `acp: agent "${session.agentId}" no longer offers a read-only mode; answer-only was cleared`,
+          })
+        } else {
+          session.answerOnly = true
+          try {
+            await this.host.bridgeForSession(session).setMode(session, readOnly)
+          } catch (error) {
+            session.answerOnly = false
+            this.host.hub.broadcast({
+              type: 'agent/notice', agentId: session.agentId, level: 'error',
+              text: `acp: failed to restore answer-only mode: ${describeError(error)}`,
+            })
+          }
+        }
+      } else if (offered.length === 0 || offered.some(mode => mode.id === choice.mode)) {
+        session.answerOnly = false
         try {
           await this.host.bridgeForSession(session).setMode(session, choice.mode)
         } catch (error) {
@@ -504,6 +529,7 @@ export class ChatChoiceService {
           })
         }
       } else {
+        session.answerOnly = false
         this.host.hub.broadcast({
           type: 'agent/notice',
           agentId: session.agentId,
@@ -511,6 +537,8 @@ export class ChatChoiceService {
           text: `acp: agent "${session.agentId}" no longer offers mode "${choice.mode}"; keeping its own`,
         })
       }
+    } else {
+      session.answerOnly = false
     }
     // The advanced base's picks follow the same contract: apply what the agent
     // still offers, warn and skip what it dropped, never fail the turn.
@@ -641,13 +669,31 @@ export class ChatChoiceService {
     // with the others, and it woke a process the user had explicitly parked.
     if (lifecycleOf(target) === 'parked') {
       this.patchChatChoice(dshSessionId, { agentId: target.agentId, mode: modeId })
-      if (target.modes !== undefined) {
+      // Never mirror the synthetic answer-only pick into the agent's own mode
+      // list: it is not a mode the agent declared. A live resume re-applies the
+      // real read-only target through `applyChatChoice`.
+      if (!isAnswerOnlyModeId(modeId) && target.modes !== undefined) {
         target.modes = { ...target.modes, currentModeId: modeId }
       }
+      target.answerOnly = false
       this.host.persistAgents()
       return
     }
     const bridge = this.host.bridgeForSession(target)
+    // ANSWER-ONLY: a PLUGIN mode, not an agent mode. Put the agent in its own
+    // read-only mode and arm the bridge's refusal of every ask; agents without
+    // one are refused here instead of pretending.
+    if (isAnswerOnlyModeId(modeId)) {
+      const readOnly = resolveReadOnlyModeId(target.modes?.availableModes)
+      if (readOnly === undefined) {
+        throw new AcpError('mode_unavailable', `acp: agent "${target.agentId}" publishes no read-only mode for answer-only`)
+      }
+      await bridge.setMode(target, readOnly)
+      target.answerOnly = true
+      this.patchChatChoice(dshSessionId, { agentId: target.agentId, mode: modeId })
+      return
+    }
+    target.answerOnly = false
     await bridge.setMode(target, modeId)
     // Persisted only AFTER the agent accepted it: a mode the agent rejected must
     // not come back on the next restore. This is the same contract the model and

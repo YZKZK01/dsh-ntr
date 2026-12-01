@@ -418,7 +418,7 @@ export interface SessionListSource {
 // ---- The one open menu (composer overlay slot) ----
 
 /** Which picker the composer overlay is showing. */
-export type AcpMenuKind = 'agent' | 'model' | 'thought' | 'advanced'
+export type AcpMenuKind = 'agent' | 'model' | 'thought' | 'advanced' | 'mode'
 
 interface MenuState {
   sessionId: string
@@ -992,26 +992,18 @@ const STYLE = `
    separates it from an ordinary tool approval. */
 .ntr-permission-card.is-plan-approval { border-left-color: var(--dsw-alias-state-business-primary, #2563eb); }
 .ntr-permission-hint { font-size: 11px; line-height: 1.45; color: var(--dsw-alias-label-secondary, #6b7280); }
-/* ---- Agent mode chip + menu (conversation.input.left, composer-mode.tsx) ---- */
-/* Native-looking chip: quiet border, the mode name, a caret. The menu is a
-   popover anchored above the bottom bar, one row per mode the agent publishes,
-   a check mark on the mode IN FORCE (the agent's list is shown whole: no plugin
-   subset and no invented modes). */
-.ntr-mode { position: relative; display: inline-flex; align-items: center; font-size: 12px; }
+/* ---- Agent mode chip (conversation.input.left, composer-mode.tsx) ---- */
+/* The CHIP only: its menu is the shared composer overlay (conversation.input.
+   overlay, kind 'mode'), so it stacks with the agent/model/thought menus and
+   only one of them can be open at a time. */
 .ntr-mode-button { display: inline-flex; align-items: center; gap: 4px; max-width: 200px; font: inherit; font-size: 12px; line-height: 1.4; padding: 3px 8px; border-radius: 7px; border: 1px solid var(--dsw-alias-border-l2, #d1d5db); background: transparent; color: inherit; cursor: pointer; }
-.ntr-mode-button:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-active, #0000000d); }
+.ntr-mode-button:hover:not(:disabled), .ntr-mode-button.is-open { background: var(--dsw-alias-interactive-bg-active, #0000000d); }
 .ntr-mode-button:disabled { opacity: 0.5; cursor: default; }
 .ntr-mode-button:focus-visible { outline: 2px solid var(--dsw-alias-state-business-primary, #2563eb); outline-offset: 2px; }
 .ntr-mode-value { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ntr-mode-caret { flex: none; font-size: 10px; color: var(--dsw-alias-label-secondary, #6b7280); }
 /* Parked ExitPlanMode ask: the agent is waiting to LEAVE plan mode. */
 .ntr-mode-button.is-plan-pending { border-color: var(--dsw-alias-state-warn-primary, #d97706); color: var(--dsw-alias-state-warn-label, #b45309); }
-.ntr-mode-menu { position: absolute; bottom: calc(100% + 6px); left: 0; z-index: 40; min-width: 200px; max-width: 280px; max-height: 320px; overflow-y: auto; display: flex; flex-direction: column; gap: 1px; padding: 4px; border-radius: 10px; border: 1px solid var(--dsw-alias-border-l2, #d1d5db); background: var(--dsw-alias-bg-layer-1, #fff); box-shadow: 0 8px 24px -8px rgba(0, 0, 0, 0.28); }
-.ntr-mode-option { display: grid; grid-template-columns: 14px 1fr; align-items: baseline; gap: 6px; width: 100%; font: inherit; font-size: 12px; line-height: 1.4; text-align: left; padding: 5px 8px; border-radius: 7px; border: 0; background: transparent; color: inherit; cursor: pointer; }
-.ntr-mode-option:hover, .ntr-mode-option:focus-visible { background: var(--dsw-alias-interactive-bg-active, #0000000d); outline: none; }
-.ntr-mode-option.is-selected { font-weight: 600; }
-.ntr-mode-check { color: var(--dsw-alias-state-business-primary, #2563eb); font-size: 11px; }
-.ntr-mode-option-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* ---- Released-session banner (conversation.input.dock, released-banner.tsx) ---- */
 /* Same composer-width formula as the permission dock above: the slot spans
    the column, the card lines up with the input box. One row of state + one
@@ -1214,6 +1206,21 @@ html[data-ntr-acp] [data-turn-tail] button[aria-label="Remove rating"] {
 .ntr-acp-subagent-detail-kind { flex: none; font-size: 11px; padding: 0 6px; border-radius: 4px; background: var(--dsw-alias-bg-layer-2, #f3f4f6); color: var(--dsw-alias-label-secondary, #6b7280); font-family: var(--ds-font-family-code, monospace); }
 .ntr-acp-subagent-detail-entry-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ntr-acp-subagent-detail-thought { color: var(--dsw-alias-label-secondary, #6b7280); }
+/* ---- Plan card (conversation.input.dock, plan-dock.tsx) ---- */
+.ntr-plan-card { box-sizing: border-box; width: calc(100% - var(--dsh-composer-side-clearance, 16px) - var(--dsh-composer-side-clearance, 16px)); max-width: var(--dsh-composer-card-max-width, 920px); margin: 0 auto; display: flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid var(--dsw-alias-border-l2, #d1d5db); border-radius: 10px; background: var(--dsw-alias-bg-layer-1, #fff); font-size: 12px; line-height: 1.5; }
+.ntr-plan-icon { flex: none; color: var(--dsw-alias-state-business-primary, #2563eb); }
+.ntr-plan-title { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.ntr-plan-meta { flex: none; color: var(--dsw-alias-label-secondary, #6b7280); font-size: 11px; }
+.ntr-plan-version { flex: none; max-width: 220px; font: inherit; font-size: 11px; padding: 2px 4px; border-radius: 6px; border: 1px solid var(--dsw-alias-border-l2, #d1d5db); background: transparent; color: inherit; }
+.ntr-plan-open { flex: none; font: inherit; font-size: 12px; padding: 3px 10px; border-radius: 7px; border: 1px solid var(--dsw-alias-border-l2, #d1d5db); background: var(--dsw-alias-bg-layer-2, #f3f4f6); color: inherit; cursor: pointer; }
+.ntr-plan-open:hover { background: var(--dsw-alias-interactive-bg-active, #0000000d); }
+.ntr-plan-dismiss { flex: none; font: inherit; font-size: 14px; line-height: 1; padding: 2px 6px; border: 0; border-radius: 6px; background: transparent; color: var(--dsw-alias-label-secondary, #6b7280); cursor: pointer; }
+.ntr-plan-dismiss:hover { background: var(--dsw-alias-interactive-bg-active, #0000000d); }
+/* ---- Plan document pane (sidebar.right.pane.tab, plan-pane.tsx) ---- */
+.ntr-plan-pane { box-sizing: border-box; height: 100%; overflow-y: auto; padding: 16px 20px 32px; font-size: 13px; line-height: 1.7; }
+.ntr-plan-pane.is-empty { color: var(--dsw-alias-label-secondary, #6b7280); }
+.ntr-plan-pane-head { font-size: 15px; font-weight: 600; margin-bottom: 10px; }
+.ntr-plan-pane-body { max-width: 760px; }
 `
 
 let styleMounted = false

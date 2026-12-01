@@ -24,4 +24,26 @@ declare module '@deepseek-ai/dsh-client-ui-primitives' {
     side?: 'top' | 'bottom' | 'left' | 'right'
     children: ReactNode
   }>
+
+  /** Localized chrome the host's Markdown renderer expects. */
+  export interface MarkdownLabelsLike {
+    code: {
+      copyLabel: string
+      copiedLabel: string
+      toolbarLabels?: { codeLabel: string; wrapLabel: string; unwrapLabel: string }
+    }
+    footnotes: string
+  }
+
+  /**
+   * The host's assistant-Markdown renderer. Newer hosts export it; an older
+   * host without it leaves the binding `undefined` and the plan pane falls
+   * back to preformatted text (see `plan-pane.tsx`).
+   */
+  export const MarkdownText: ComponentType<{
+    text: string
+    streaming?: boolean
+    labels: MarkdownLabelsLike
+    variant?: 'body' | 'compact'
+  }> | undefined
 }

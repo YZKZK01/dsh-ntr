@@ -236,10 +236,9 @@ import { agyLateAnswer, agyLoadReplay, agyPrompt, sendOpeningToolCard } from './
 
 const sessions = new Map()
 /**
- * MOCK_SINGLE_SESSION=1: the CodeBuddy connection shape — one live session per
- * connection. Every `session/new` / `session/load` on this connection evicts
- * whatever it was serving before, and a prompt on an evicted session is refused
- * (never executed). Existing markers are untouched: the knob is opt-in.
+ * MOCK_SINGLE_SESSION=1: CodeBuddy's one-live-session-per-connection shape;
+ * each new/load evicts the previous session and prompts on an evicted session
+ * are refused. Opt-in.
  */
 const SINGLE_SESSION = process.env.MOCK_SINGLE_SESSION === '1'
 /**
@@ -251,15 +250,12 @@ const SINGLE_SESSION = process.env.MOCK_SINGLE_SESSION === '1'
 const LOAD_DELAY_MS = Number(process.env.MOCK_LOAD_DELAY_MS ?? '0')
 /**
  * MOCK_LOAD_REPLAY_DISPATCH: `session/load` also replays a HISTORICAL detached
- * dispatch in the exact shape captured from CodeBuddy: the call's first
- * `tool_call` (pending, identity meta, `isBackground: false`) followed by a
- * `tool_call_update` (in_progress) — NEVER a terminal frame, so a client that
- * cannot tell replay from live dispatch resurrects a finished worker as
- * running — then the drain's `unsolicitedTurn` announcement and report prose.
- * `1` carries the agent's history marker
- * (`_meta["codebuddy.ai"] = { mode: "history", offset }`); `bare` omits it, so
- * only the in-flight load window can identify the replay. Unset keeps every
- * other test byte-identical.
+ * dispatch in CodeBuddy's shape — the call's first `tool_call` (pending,
+ * identity meta, `isBackground: false`), an in_progress `tool_call_update`
+ * (NEVER a terminal frame, so a client that cannot tell replay from live
+ * dispatch resurrects a finished worker), then the drain announcement and
+ * report prose. `1` carries the history marker; `bare` omits it. Unset keeps
+ * every other test byte-identical.
  */
 const LOAD_REPLAY_DISPATCH = process.env.MOCK_LOAD_REPLAY_DISPATCH
 /**
@@ -292,16 +288,25 @@ const PLAIN_MODEL_CHOICE = process.env.MOCK_PLAIN_MODEL_CHOICE === '1'
 // opencode shape), so the agent-level catalog can carry a mode value that a
 // NEW conversation's `session/new` does not start on.
 const MODE_OPTION = process.env.MOCK_MODE_OPTION === '1'
-// Test knob: the FIRST session this process opens starts in this mode; later
-// ones start on 'default'. That is the "catalog remembers another session's
-// mode" shape a fresh conversation must not silently lose.
+// Test knob: the FIRST session starts in this mode; later ones on 'default'.
 const FIRST_MODE = process.env.MOCK_FIRST_MODE
+// MOCK_EXTRA_MODES: extra declared mode ids (e.g. `plan`, `read-only`).
+const EXTRA_MODES = (process.env.MOCK_EXTRA_MODES ?? '').split(',').filter(id => id !== '')
+/** The declared mode surface; the `modes` answer of session/new and session/load. */
+function mockModes(currentModeId) {
+  return {
+    currentModeId,
+    availableModes: [
+      { id: 'default', name: 'Default' },
+      { id: 'strict', name: 'Strict' },
+      ...EXTRA_MODES.map(id => ({ id, name: id })),
+    ],
+  }
+}
 /**
- * MOCK_LONG_TOOL_TITLE=1: reproduce codebuddy's shape where the whole pwsh
- * command rides in the `title` (docs/acp-convergence.md 1.5) and the title is
- * rewritten mid-call. Opt-in on purpose: DEFAULT OFF keeps every other prompt
- * byte-identical, including the exact `MOCK: echo ...` assertion. A DISTINCT
- * call id keeps this card separate from the shared `call_1` of other turns.
+ * MOCK_LONG_TOOL_TITLE=1: codebuddy's shape where the whole pwsh command rides
+ * in the `title` and is rewritten mid-call (opt-in; DEFAULT OFF keeps prompts
+ * byte-identical). A distinct call id keeps this card off the shared `call_1`.
  */
 const LONG_TOOL_TITLE = process.env.MOCK_LONG_TOOL_TITLE === '1'
 const LONG_TITLE_CALL_ID = 'long_title_call'
@@ -441,13 +446,7 @@ const app = agent({ name: 'mock-acp-agent' })
     sessions.set(sessionId, { cwd: ctx.params.cwd, modeId, temp: 'mid', model: DEFAULT_MODEL, effort: 'high', stream: false, mcpServers: ctx.params.mcpServers })
     return {
       sessionId,
-      modes: {
-        currentModeId: modeId,
-        availableModes: [
-          { id: 'default', name: 'Default' },
-          { id: 'strict', name: 'Strict' },
-        ],
-      },
+      modes: mockModes(modeId),
       configOptions: mockConfigOptions(sessions.get(sessionId)),
     }
   })
@@ -532,13 +531,7 @@ const app = agent({ name: 'mock-acp-agent' })
     // the inflight request, not a sleep-based guess.
     if (LOAD_DELAY_MS > 0) await new Promise(resolve => setTimeout(resolve, LOAD_DELAY_MS))
     return {
-      modes: {
-        currentModeId: 'default',
-        availableModes: [
-          { id: 'default', name: 'Default' },
-          { id: 'strict', name: 'Strict' },
-        ],
-      },
+      modes: mockModes('default'),
       configOptions: mockConfigOptions(sessions.get(sessionId)),
     }
   })
@@ -1659,6 +1652,11 @@ const app = agent({ name: 'mock-acp-agent' })
       // plan-exit ask (`ExitPlanMode` title, no restore frame after approval).
       const kind = text.includes('PERMEDIT') ? 'edit' : text.includes('PERMEXEC') ? 'execute' : undefined
       const location = /PERMLOC:(\S+)/.exec(text)
+      // A plan submission carries the plan as assistant prose BEFORE the exit
+      // ask (codebuddy shape); the host captures that prose as a revision.
+      if (text.includes('PERMPLAN')) {
+        await send({ sessionUpdate: 'agent_message_chunk', messageId: 'plan-md', content: { type: 'text', text: '# Mock plan\n- step one' } })
+      }
       const toolCall = {
         toolCallId: 'call_1',
         title: text.includes('PERMPLAN') ? 'ExitPlanMode' : 'mock dangerous operation',

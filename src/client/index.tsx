@@ -44,6 +44,7 @@ import type { AcpChatInjected, AcpHostForkFace, AcpSessionFace, AcpSessionsSnaps
 import { createSlashIsolation, slashAcpVerdict } from './slash-isolation.ts'
 import type { SlashSource } from './slash-isolation.ts'
 import { SETTINGS_NAV_LABEL, installSettingsNavIcon } from './settings-nav-icon.ts'
+import { installPlanWiring } from './plan-wiring.ts'
 
 export const name = 'dsh-ntr-client'
 export const inject = ['slots', 'connection']
@@ -286,6 +287,10 @@ export function apply(ctx: Context): void {
     hostFork,
     openSession,
   })
+
+  // Plan card + versioned plan documents in the right sidebar (optional host
+  // capability; see `plan-wiring.ts`).
+  installPlanWiring({ ctx, store, label, chatFace, service })
 
   ctx.effect(() => ctx.slots.inject('settings.section', () => ctx.slots.register({
     name: 'settings.section',
@@ -872,28 +877,21 @@ export function apply(ctx: Context): void {
       runGate()
     }
     /**
-     * Wrap {@link syncAcpMode} so every evaluation also publishes its verdict
-     * to the store. The gate runs on every store mutation, list notification,
-     * preset frame and change to the model-seat cell itself, so the published
-     * line is always the latest verdict — which is the whole point: the visible
-     * symptom ("the native seat is still there") looks identical whether the
-     * seat was never declared, refused us, or was taken by a rival, and only
-     * this line tells them apart.
+     * Wrap {@link syncAcpMode} so every evaluation also publishes its verdict.
+     * The gate runs on every store mutation, list notification, preset frame and
+     * change to the model-seat cell, so the published line is always the latest
+     * verdict — the visible symptom looks identical whether the seat was never
+     * declared, refused us, or was taken by a rival, and only this line tells
+     * them apart.
      *
-     * NOT RE-ENTRANT, and deliberately so. The host's slot registry emits
-     * `slots/changed` SYNCHRONOUSLY from inside `slots.register` and from
-     * inside an entry's disposer (`SlotCore.markDirty` → the registry's
-     * `onMutate` bridge → `ctx.emit`), and the store re-runs this gate from
-     * inside its own `mutate`. So an evaluation that installs or releases an
-     * entry re-enters itself from within its own call stack — and a nested
-     * evaluation reads the SAME evidence (neither the session snapshot nor the
-     * store has changed), so it can only repeat the decision. Worse, a nested
-     * install sees `installed.length === 0` because the outer install has not
-     * pushed its disposer yet, registers a second entry, and that entry's own
-     * `slots/changed` re-enters again: an unbounded registration pile whose
-     * store-subscriber feedback never settles. A nested run is therefore
-     * dropped — the evaluation already in flight judged this evidence and is
-     * about to publish its verdict, and the next trigger tries again.
+     * NOT RE-ENTRANT: the slot registry emits `slots/changed` synchronously from
+     * inside `slots.register` and from an entry's disposer, and the store re-runs
+     * this gate from inside its own `mutate`. A nested run reads the same
+     * evidence, and a nested install sees `installed.length === 0` (the outer
+     * install has not pushed its disposer yet), registering a second entry whose
+     * own `slots/changed` re-enters again: an unbounded pile. Nested runs are
+     * therefore dropped; the in-flight evaluation publishes, the next trigger
+     * tries again.
      */
     let gateRunning = false
     const runGate = (): void => {

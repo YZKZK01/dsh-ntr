@@ -4,7 +4,7 @@
  * keep that file inside the size ratchet; the shape is unchanged.
  */
 import type { Transcript } from '../impl.ts'
-import type { AcpDelegatePolicy, SessionView } from '../protocol.ts'
+import type { AcpDelegatePolicy, PlanRevision, SessionView } from '../protocol.ts'
 import type { DrainLedger } from './drain-record.ts'
 import type { BackgroundDispatch, BackgroundReport } from './types.ts'
 import type { TurnStreamController } from './turn-stream.ts'
@@ -54,6 +54,21 @@ export interface LiveSession {
   configOptions?: unknown[]
   availableCommands?: SessionView['availableCommands']
   plan?: unknown[]
+  /**
+   * Plan revisions captured from plan mode (oldest first, newest last).
+   *
+   * Captured when the agent submits its plan (`ExitPlanMode` ask) while NOT in
+   * answer-only mode; persisted with the chat-session record so the browser can
+   * show a versioned plan card and reopen any version in the sidebar.
+   */
+  plans?: PlanRevision[]
+  /**
+   * The plugin-level answer-only mode is in force: the agent was put in its
+   * read-only mode and every permission ask is refused (see `answer-mode.ts`).
+   * Transient by design: the persisted pick (`AcpConversationChoice.mode` =
+   * `ntr:answer-only`) is re-applied on resume, which restores this flag.
+   */
+  answerOnly?: boolean
   usage?: SessionView['usage']
   /**
    * The plugin's own measurable burst aggregate over this ACP session's turns

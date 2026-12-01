@@ -1,60 +1,19 @@
 /**
- * The ACP base in the conversation composer's model seat
- * (`conversation.input.model`) and its picker (`conversation.input.overlay`).
+ * The ACP base in the composer and its picker (`conversation.input.overlay`).
  *
- * WHAT IT IS: the base of an ACP conversation. The first level is WHICH agent
- * serves it; hanging off that are the things the agent itself owns — its own
- * permission preset, its own model, its own thought level, and any further
- * config options it publishes (the "advanced" base). All of them come from the
- * agent (`agent/catalog`, the agent's own mode list), never from DSH's model
- * catalog: an ACP agent is not a DSH provider, and DSH's catalog has no
- * per-session seam to filter it with anyway. See
- * docs/acp-convergence.md §2.1.
+ * The base names WHICH agent serves the conversation; hanging off it are the
+ * axes the agent itself owns — model, thought level, extra config options
+ * ("advanced"), and its own mode list (the mode picker here, while the chip
+ * lives in `composer-mode.tsx`). All of it comes from the agent, never from
+ * DSH's model catalog: an ACP agent is not a DSH provider.
  *
- * WHERE IT SITS: the composer's model seat — the trailing group of the bar,
- * immediately before the submit button. That is where the host's own base
- * (the model selector) sits, and it is the cell an ACP conversation must not
- * leave to that selector: it lists DSH's providers, none of which this
- * conversation can use, and clicking one writes the process-wide default
- * model. One cell, one occupant. The base is installed there by the ACP-mode
- * gate in `index.tsx` (see `createModelSeatClaim`), which holds it only while
- * the staged conversation runs the ACP preset — so an ordinary chat gets the
- * native selector back and sees no ACP chrome at all.
- *
- * WHAT IT ADDS over a bare model selector: the axes are separate. A native
- * selector would flatten them into one list of "Agent · Model" rows; here
- * "which agent", "which of ITS models", "how hard it thinks" and every extra
- * option the agent publishes are chips of their own. Before the first turn the
- * agent base is the fixed right-hand anchor; the advanced entry sits left of
- * the model, and model / thought sit between them. Once the lock retires the
- * base, model / thought inherit the right edge (user decision, 2026-10-21).
- *
- * ONE CONVERSATION, ONE AGENT (user decision, 2026-10-20): once this
- * conversation's first turn STARTS — its ACP session materializes, before the
- * prompt is sent — the agent base steps aside and the conversation is LOCKED to
- * that agent. The current agent then lives on a small, read-only tag that rides
- * the composer card's top edge (`AcpComposerAgentTag`, installed in
- * `conversation.input.overlay`). Before that first turn the base stays, so a
- * pick can still be changed before it is committed to a message. See
- * `agentBaseHidden`.
- *
- * The lock is provisional until that first turn delivers something: a turn
- * that ends without any visible block (an error before the first chunk, a
- * silent provider failure, a cancel) is rolled back by the host, the base
- * returns, and the picker works again. The composer learns both transitions
- * from `chat/agent-locked` / `chat/agent-unlocked`, not from a list read.
- *
- * The hand-off is a shatter-and-condense animation (`agent-lock-anim.ts`): the
- * base breaks into debris, then the tag forms from it. The two live in
- * different slots, so they share that module's phase clock rather than trying
- * to animate across slot boundaries.
- *
- * It is deliberately quiet: outside ACP mode the gate never mounts it, and
- * before the host has answered the agent roster it renders nothing. Once the
- * roster is KNOWN to be empty the base stays and its picker carries the
- * "open NTR settings" action — an NTR conversation with nothing configured
- * still has a way forward instead of an empty cell. The ACP view tab remains
- * the entry point for conversations no agent has served.
+ * One cell, one occupant: the ACP-mode gate in `index.tsx` installs the base
+ * only while the staged conversation runs the ACP preset, so an ordinary chat
+ * gets its native model/permission seats back. Once the first turn starts, the
+ * conversation LOCKS to that agent: the base retires and a read-only tag
+ * (`AcpComposerAgentTag`) keeps naming it; a first turn that delivers nothing
+ * rolls the lock back. The lock state comes from `chat/agent-locked` frames,
+ * not from a list read.
  */
 
 import { useEffect, useState } from 'react'
@@ -73,6 +32,8 @@ import type { AcpConversationChoice, AcpTagHalo, AgentCatalogResult, AgentView, 
 import { reasoningForModel, thoughtLevelsUnknown } from './route-reasoning.ts'
 import { FETCH_THOUGHT_ITEM, thoughtChip, thoughtSection } from './thought-card.ts'
 import { bilingualDetail, bilingualLabel } from './config-labels.ts'
+import { modeMenuInputs, modeSection, type ModeMenuFields } from './mode-menu.ts'
+import { permissionsForSession } from './store.ts'
 
 /**
  * Props every entry in this file receives: the injected face (built in
@@ -703,7 +664,7 @@ export function AcpSessionControls(props: AcpClusterProps) {
 }
 
 /** Inputs one picker model is built from (kept explicit so the shape stays reviewable). */
-export interface MenuContext {
+export interface MenuContext extends ModeMenuFields {
   acp: AcpChatInjected['acp']
   agents: readonly AgentView[]
   route: RouteInfo
@@ -888,6 +849,11 @@ function modelSection(context: MenuContext): AcpMenuSection | undefined {
 }
 
 /**
+ * The agent mode picker section and its inputs live in `mode-menu.ts` (line
+ * ratchet): this module only forwards the resolved fields to the menu model.
+ */
+
+/**
  * The advanced base's sections: one per extra config option.
  *
  * Section ids carry a `config:` prefix because `AcpMenu.onPick` hands the
@@ -973,6 +939,16 @@ export function menuFor(kind: AcpMenuKind, context: MenuContext): {
     return { title: section.title ?? acp.label('思考等级', 'Thought level'), note: section.note, sections: [{ ...section, title: undefined, note: undefined }], ...errorField }
   }
 
+  if (kind === 'mode') {
+    return {
+      title: acp.label('agent 模式', 'agent mode'),
+      // One short line: the answer-only row is the only plugin-level value here.
+      note: acp.label('模式由 agent 定义；「仅回答」是插件的只读档。', 'Modes are the agent\'s own; "Answer only" is the plugin\'s read-only pick.'),
+      sections: [modeSection(context)],
+      ...errorField,
+    }
+  }
+
   if (kind === 'advanced') {
     return {
       title: acp.label('高级选项', 'Advanced options'),
@@ -1027,6 +1003,17 @@ export function AcpSessionMenu(props: AcpClusterProps) {
     lockedTo ?? ui.chatBoundAgent[sessionId],
     choice,
   )
+  // The mode picker reads the same sources the chip does (see `mode-menu.ts`).
+  const configuredMode = agentId === undefined ? undefined : ui.detectedAgents.find(info => info.id === agentId)?.currentConfig?.defaultMode
+  const modeInputs = modeMenuInputs({
+    bound,
+    ...catalog === undefined ? {} : { catalog },
+    ...choice === undefined ? {} : { choice },
+    ...agentId === undefined ? {} : { agentId },
+    ...configuredMode === undefined ? {} : { configuredDefault: configuredMode },
+    sessionId,
+    pendingPermissions: permissionsForSession(ui.permissions, sessionId),
+  })
   // A menu-model bug must never retire the whole picker: a render throw inside
   // this slot entry makes the error boundary ABDICATE it for the rest of the
   // session (every later click silently opens nothing). Show the failure inside
@@ -1044,6 +1031,7 @@ export function AcpSessionMenu(props: AcpClusterProps) {
       route,
       ...catalog === undefined ? {} : { catalog },
       ...choice === undefined ? {} : { choice },
+      ...modeInputs,
       ...probing ? { probing: true } : {},
       ...menuError === undefined ? {} : { error: menuError },
     })
@@ -1088,6 +1076,10 @@ export function AcpSessionMenu(props: AcpClusterProps) {
         await acp.setChatSessionModel(sessionId, itemId, agentId)
       } else if (sectionId === 'thought') {
         await acp.setChatSessionEffort(sessionId, itemId === 'provider-default' ? undefined : itemId, agentId)
+      } else if (sectionId === 'mode') {
+        // The agent's own modes AND the plugin-level answer-only pick both land
+        // here; the host resolves the synthetic one onto a read-only agent mode.
+        await acp.setChatSessionMode(sessionId, itemId, agentId)
       } else if (sectionId.startsWith('config:')) {
         // One section per extra option; the id after the prefix names the
         // agent's own `configId` (see advancedSections).

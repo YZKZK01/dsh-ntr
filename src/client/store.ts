@@ -6,10 +6,7 @@
  * state, subagent records, known presets and the state shapes — live under
  * `src/client/store/` and are re-exported at the bottom of this file, so every
  * existing `./store.ts` import keeps resolving unchanged. The SERVICE clusters
- * (settings writes, the built-in updater, the model catalog, the `/` menu rows,
- * worker detail indexes, the save gate and its banners, the roster write path,
- * the conversation's ACP sessions and its own picks) live there as classes with
- * a narrow host interface; this class owns the state and delegates to them.
+ * live there too, with a narrow host interface; this class owns the state.
  *
  * Deliberately framework-free: React binds through `useSyncExternalStore`.
  */
@@ -29,6 +26,7 @@ import { CatalogService } from "./store/catalog.ts"
 import { ChatChoiceService } from "./store/chat-choice.ts"
 import { ChatSessionsService } from "./store/chat-sessions.ts"
 import { currentModeOfBatch, withSessionCurrentMode } from "./store/mode-sync.ts"
+import { withSessionPlans } from "./store/plan-sync.ts"
 import { LogService } from "./store/log.ts"
 import { SaveBannersService } from "./store/save-banners.ts"
 import { SettingsService } from "./store/settings.ts"
@@ -381,7 +379,8 @@ export class AcpStore {
     this.source = source
   }
 
-  private async call<T>(endpoint: string, payload: unknown = {}): Promise<T> {
+  /** One `/acp` RPC call; public so plugin-owned panes can read their own endpoints. */
+  async call<T>(endpoint: string, payload: unknown = {}): Promise<T> {
     const result = await this.rpc('/acp', endpoint, payload)
     if (!result.ok) {
       const error = new Error(result.error.message) as Error & { code?: string }
@@ -1148,6 +1147,7 @@ export class AcpStore {
           : this.state.sessions
         let chatSessions = withSessionUsage(this.state.chatSessions, event.sessionId, event.session.usage)
         chatSessions = withSessionModes(chatSessions, event.sessionId, event.session.modes)
+        chatSessions = withSessionPlans(chatSessions, event.sessionId, event.session.plans)
         this.mutate({
           sessions,
           ...(chatSessions === this.state.chatSessions ? {} : { chatSessions }),

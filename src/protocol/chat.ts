@@ -34,6 +34,8 @@ export interface ChatSessionView {
   reasoningEffort?: string
   /** The agent's declared modes, when it has any (`session/new` / `session/load`). */
   modes?: SessionView['modes']
+  /** Plan revisions captured from plan mode; metadata only (see `PlanRevisionMeta`). */
+  plans?: import('./plans.ts').PlanRevisionMeta[]
   /**
    * The slash commands the agent declared (`available_commands_update`). The
    * composer's `/` menu shows THESE in an ACP conversation — the host's own

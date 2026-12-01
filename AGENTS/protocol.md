@@ -82,6 +82,8 @@
 
 **聊天面的四轴写入不走这条恢复**：composer 的 `session/chat-mode-set` / `chat-model-set` / `chat-effort-set` / `chat-config-set` 对 released 会话**只记录选择、绝不唤醒进程**（用户决策 2026-10-30，与释放横幅「只在发消息或点按钮时回来」同一哲学），选择由 `applyChatChoice` 在下一次恢复（下一条消息或横幅按钮）时统一应用。`setChatSessionMode` 曾是四轴里唯一先 resume 的（「模式切换本身就是把 agent 拉回来的理由」），已收回——挂起就是挂起。显示侧 released 行必须让位给 pick（`describeRoute` / `modeInForce`），否则提前切换看起来像死控件。→ [ui.md §3](./ui.md)
 
+**计划版本读取与只读模式的写入口**：`session/plan-get`（`{dshSessionId, revisionId}`）同步返回该版本完整正文（`PlanRevision`）；`chatSessions[].plans` / `SessionView.plans` 只带元数据，已清理的版本返回空对象由浏览器显示「已清理」（[conversation-dock.md §10.3](./conversation-dock.md)）。`session/chat-mode-set` 额外接受合成值 `ntr:answer-only`：host 把它解析成 agent 自己的只读档并持久化，恢复时重新解析（[permissions.md §3](./permissions.md)）。
+
 **记录跨宿主重启存活**：聊天会话记录持久化在 `agents.json` 的 `chatSessions`（[state.md §3.1](./state.md)），宿主退出本身也走释放语义（`AgentBridge.shutdown`，见 §7）而不是 `stop`；宿主重启后以 released 复原——`session/chat-resume` 与下一条消息照常走 `session/load`，释放横幅照常显示。没有这层，重启后的下一条消息会静默新开一条没有上下文的会话，「released ≠ 销毁」就断在进程边界上。
 
 **显式恢复（用户手势）**：对话内「进程已释放」横幅的「恢复进程」按钮走 `session/chat-resume`（`SessionBootService.resumeChatSession`，manager 同名转发，按 DSH 聊天会话 id 寻址）——与下一条消息的惰性恢复同一套动作，但**绝不能走创建路径**（横幅按钮不得为没跑过 agent 的会话凭空 spawn 会话；查无绑定回 `unknown_session`）。会话已活时幂等返回（双击 / 与下一条消息竞速都不拉起第二个进程）。恢复后必须照 `getOrCreateDshSession` 的 released 分支重放 chat side effects（`lockChatAgent` / `syncConversationRoute` / `applyChatChoice` / 清 `provisionalLock`）——`session/load` 回来的会话跑在 agent 默认值上，不重放选择就是「芯片写 B、agent 跑 A」。UI 见 [conversation-dock.md §10.1](./conversation-dock.md)。
