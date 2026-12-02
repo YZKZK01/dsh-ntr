@@ -27,6 +27,7 @@ import { ChatChoiceService } from "./store/chat-choice.ts"
 import { ChatSessionsService } from "./store/chat-sessions.ts"
 import { currentModeOfBatch, withSessionCurrentMode } from "./store/mode-sync.ts"
 import { withSessionPlans } from "./store/plan-sync.ts"
+import { noteLatestTurn, pinPlanTurn } from "./store/plan-turn-sync.ts"
 import { LogService } from "./store/log.ts"
 import { SaveBannersService } from "./store/save-banners.ts"
 import { SettingsService } from "./store/settings.ts"
@@ -65,6 +66,9 @@ export class AcpStore {
     probingModels: {},
     probeErrors: {},
     chatSessions: [],
+    latestChatTurn: {},
+    planTurn: {},
+    pendingPlanPin: {},
     burstStats: {},
     tagHalo: { ...DEFAULT_TAG_HALO },
     titlePrefix: DEFAULT_SESSION_TITLE_PREFIX,
@@ -98,12 +102,9 @@ export class AcpStore {
   /** Sessions with a finalized turn (dedups the cancel-fallback + late real turn/end pair). */
   private readonly openTurns = new Set<string>()
   /**
-   * The ACP-mode verdicts this page holds, keyed by chat session id (see
-   * {@link AcpVerdict}): `frame` (a committed `agent-preset/selected` frame)
-   * outranks `host` (a `session/chat-list` answer), and absent means "never
-   * asked". `UiState.acpMode` is a projection of the entries that carry a value.
-   * A host read may only settle a session no frame has spoken for, except the
-   * gate's own TTL re-ask: it updates the value, the frame keeps its authority.
+   * ACP-mode verdicts keyed by chat session id: `frame` outranks `host`, and
+   * absent means "never asked"; a host read may only settle a session no frame
+   * has spoken for (the gate's own TTL re-ask excepted).
    */
   private readonly acpVerdicts = new Map<string, AcpVerdict>()
   /**
@@ -122,9 +123,8 @@ export class AcpStore {
   /**
    * The leaf services. Each owns only its own bookkeeping (throttle windows,
    * in-flight dedup, LRU counters, retry payloads) and writes through the host
-   * interface this class hands it — so `mutate` stays the single writer and
-   * every broadcast keeps the merge/ordering semantics the class had when these
-   * were methods.
+   * interface this class hands it — so `mutate` stays the single writer and the
+   * merge/ordering semantics hold.
    */
   private readonly settingsService: SettingsService
   private readonly updateService: UpdateService
@@ -206,11 +206,8 @@ export class AcpStore {
   }
 
   /**
-   * Whether the active locale draws the Chinese half of a bilingual body.
-   *
-   * Asked THROUGH the same resolver `label` uses, so a locale switch reaches
-   * this on the next render: the resolver is called with a pair that resolves
-   * to its own locale id, and the answer is compared. Nothing is cached.
+   * Whether the active locale draws the Chinese half of a bilingual body. Asked
+   * through the same resolver `label` uses; nothing is cached.
    */
   prefersZh(): boolean {
     return this.locale('zh', 'en') === 'zh'
@@ -242,12 +239,9 @@ export class AcpStore {
   // ---- Streaming update coalescing ----
 
   /**
-   * Live `session/update` frames waiting to be folded. Agents stream at token
-   * granularity — hundreds of frames a second with usage ticks interleaved —
-   * and folding plus notifying listeners per frame re-rendered every store
-   * consumer per chunk. Frames are coalesced into ONE fold + ONE mutate per
-   * animation frame instead; the order inside a batch is preserved, and the
-   * transcript watermark (`lastSeq`) advances per batch.
+   * Live `session/update` frames waiting to be folded: agents stream hundreds of
+   * frames a second, so frames are coalesced into ONE fold + ONE mutate per
+   * animation frame (order preserved; the watermark advances per batch).
    */
   private readonly pendingUpdates: Array<{ sessionId: string; seq: number; update: unknown }> = []
   private updateFlushArmed = false
@@ -759,14 +753,9 @@ export class AcpStore {
   }
 
   /**
-   * Record the verdict a committed `agent-preset/selected` frame carries, folded
-   * from its own preset field ({@link acpModeFromPresetEvent}): it promotes the
-   * session's verdict to `frame`, so no later host read may regress it, the
-   * gate's TTL re-ask being the one exception. Restating it costs no churn.
-   *
-   * The seat gate (`syncAcpMode`) is the second caller: folding the runtime
-   * row's `agentPreset` through here hands the row the frame's authority on
-   * purpose (one provenance, one rank); only HOST READS may not regress it.
+   * Record the verdict a committed `agent-preset/selected` frame carries:
+   * promotes the session's verdict to `frame` (no later host read may regress
+   * it). The seat gate folds runtime rows through here for one provenance/rank.
    */
   noteAcpMode(dshSessionId: string, acpMode: boolean): void {
     commitFrame(this.acpVerdicts, dshSessionId, acpMode)
@@ -790,6 +779,12 @@ export class AcpStore {
   notePermissionSeatDiag(text: string): void {
     if (this.state.permissionSeatDiag === text) return
     this.mutate({ permissionSeatDiag: text })
+  }
+
+  /** Record the latest loaded chat turn for one session (plan-card anchoring). */
+  noteLatestChatTurn(sessionId: string, turn: number): void {
+    const patch = noteLatestTurn(this.state, sessionId, turn)
+    if (patch !== null) this.mutate(patch)
   }
 
   /**
@@ -1135,6 +1130,11 @@ export class AcpStore {
           ? this.state.sessions.map(s => (s.sessionId === event.sessionId ? event.session : s))
           : [...this.state.sessions, event.session]
         this.mutate({ sessions, activeSessionId: this.state.activeSessionId ?? event.sessionId })
+        return Promise.resolve()
+      }
+      case 'plan/updated': {
+        // The turn is usually still open at capture; pin once the rail advances.
+        this.mutate(pinPlanTurn(this.state, event.dshSessionId))
         return Promise.resolve()
       }
       case 'session/meta': {

@@ -142,6 +142,19 @@ export interface UiState {
   /** The DSH chat session id {@link chatSessions} was loaded for. */
   chatSessionsFor?: string
   /**
+   * Latest loaded chat turn number per DSH chat session, reported by a small
+   * session-scoped watcher over the chat navigation rail. Keys a captured plan
+   * revision to the turn that produced it (`planTurn`).
+   */
+  latestChatTurn: Record<string, number>
+  /** The chat turn that produced the newest plan revision, per chat session. */
+  planTurn: Record<string, number>
+  /**
+   * A plan arrived while its turn was still open (the chat rail has not yet
+   * published it); pin the card to the turn once `noteLatestChatTurn` advances.
+   */
+  pendingPlanPin: Record<string, boolean>
+  /**
    * Live burst aggregate per ACP session id, from `turn/metrics`. Absent means
    * no measured burst yet; a row's persisted `burst` is the reload seed.
    */

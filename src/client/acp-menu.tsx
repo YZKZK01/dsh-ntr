@@ -60,9 +60,14 @@ export function placeMenu(
   menu: { width: number; height: number },
   viewport: { width: number; height: number },
   gap = 8,
+  align: 'right' | 'left' = 'right',
 ): { x: number; y: number } {
+  // `right` docks the menu's right edge under the trigger's right edge (the
+  // default chip/dropdown look); `left` docks its LEFT edge under the trigger's
+  // left edge — the mode picker's historical anchor.
+  const preferred = align === 'left' ? trigger.left : trigger.right - menu.width
   const x = Math.min(
-    Math.max(gap, trigger.right - menu.width),
+    Math.max(gap, preferred),
     Math.max(gap, viewport.width - menu.width - gap),
   )
   const above = trigger.top - menu.height - gap
@@ -194,6 +199,8 @@ export function AcpMenu({ model, anchor, searchable: forceSearch, compact = fals
           triggerRect,
           menuRect,
           { width: window.innerWidth, height: window.innerHeight },
+          compact ? 6 : 8,
+          compact ? 'left' : 'right',
         )
         // Translate from wherever CSS parked the popup: the offset parent is
         // the platform's zero-height overlay anchor, so plain left/top would

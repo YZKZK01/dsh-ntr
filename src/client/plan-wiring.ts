@@ -13,7 +13,7 @@ import type { SlotComponent } from '@deepseek-ai/dsh-client-ui-slots'
 import type { PlanRevision } from '../protocol.ts'
 import type { AcpChatInjected } from './acp-ui.tsx'
 import type { AcpStore } from './store.ts'
-import { PlanDock } from './plan-dock.tsx'
+import { PlanTurnCard, PlanTurnWatch } from './plan-turn.tsx'
 import {
   PlanPane, NTR_PLAN_KIND, NTR_PLAN_PATTERN, NTR_PLAN_TAB_ID,
   parsePlanAddress, planAddress, planTabTitle, setPlanPaneServices,
@@ -42,6 +42,17 @@ interface SidebarSlots {
   register(options: { name: string; key?: string }, component: unknown): () => void
 }
 
+/**
+ * The turn-tail seat in the running host (0.2.1-rc.5) is a LIST seat keyed by
+ * `id` + `inject`; the repo's chat typings (0.1.5-rc.1) still call it a
+ * `chain`. Register through a structural face so the runtime contract matches
+ * the host the bundle is actually served by.
+ */
+interface TurnTailSlots {
+  inject(name: string, factory: () => () => void): () => void
+  register(options: { name: string; id?: string; order?: number; inject?: (sessionId: unknown) => unknown }, component: unknown): () => void
+}
+
 /** What the plan UI needs from the plugin entry. */
 export interface PlanWiringDeps {
   ctx: Context
@@ -63,7 +74,10 @@ export function installPlanWiring(deps: PlanWiringDeps): void {
     label,
   })
   const openPlan = (dshSessionId: string, revisionId: string, title: string): void => {
-    service<SidebarRightFace>('sidebarRight')?.openResource(planAddress(dshSessionId, revisionId, title), { kind: NTR_PLAN_KIND })
+    // Omit `kind`: the tab type claims the address by pattern, and naming a kind
+    // that is not "in force" would refuse the open. The pane body reads the
+    // address itself, so no params are needed.
+    service<SidebarRightFace>('sidebarRight')?.openResource(planAddress(dshSessionId, revisionId, title))
   }
   ctx.effect(() => {
     const tabs = service<SidebarTabsFace>('sidebarRightTabs')
@@ -85,16 +99,29 @@ export function installPlanWiring(deps: PlanWiringDeps): void {
       key: NTR_PLAN_TAB_ID,
     }, PlanPane))
   }, 'dsh-ntr: plan sidebar body')
-  ctx.effect(() => ctx.slots.inject('conversation.input.dock', () => ctx.slots.register({
-    name: 'conversation.input.dock',
-    id: 'acp-plan',
-    order: 5,
-    inject: (sessionId: unknown) => {
-      const dshSessionId = String(sessionId)
-      return {
-        ...chatFace(sessionId),
-        openPlan: (revisionId: string, title: string) => { openPlan(dshSessionId, revisionId, title) },
-      }
-    },
-  }, PlanDock as unknown as SlotComponent<any>)), 'dsh-ntr: conversation plan dock')
+  // The chat-turn watcher reports the latest turn (plan-card anchoring); it
+  // renders nothing, riding the session-scoped overlay seat for `useChat`.
+  ctx.effect(() => ctx.slots.inject('conversation.input.overlay', () => ctx.slots.register({
+    name: 'conversation.input.overlay',
+    id: 'acp-plan-turn-watch',
+    order: 0,
+    inject: (sessionId: unknown) => chatFace(sessionId),
+  }, PlanTurnWatch as unknown as SlotComponent<any>)), 'dsh-ntr: plan turn watch')
+  // The plan card lives in the conversation's TURN TAIL: it appears at the end
+  // of the answer that produced the plan, not above the composer.
+  ctx.effect(() => {
+    const slots = ctx.slots as unknown as TurnTailSlots
+    return slots.inject('conversation.chat.turnTail', () => slots.register({
+      name: 'conversation.chat.turnTail',
+      id: 'acp-plan',
+      order: 10,
+      inject: (sessionId: unknown) => {
+        const dshSessionId = String(sessionId)
+        return {
+          ...chatFace(sessionId),
+          openPlan: (revisionId: string, title: string) => { openPlan(dshSessionId, revisionId, title) },
+        }
+      },
+    }, PlanTurnCard))
+  }, 'dsh-ntr: plan turn card')
 }

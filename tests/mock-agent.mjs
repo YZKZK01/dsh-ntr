@@ -1650,7 +1650,7 @@ const app = agent({ name: 'mock-acp-agent' })
       // `PERMEDIT` / `PERMEXEC` declare the ACP tool-call kind and `PERMLOC:<path>`
       // the write locations (host access-mode mapping); `PERMPLAN` raises the
       // plan-exit ask (`ExitPlanMode` title, no restore frame after approval).
-      const kind = text.includes('PERMEDIT') ? 'edit' : text.includes('PERMEXEC') ? 'execute' : undefined
+      const kind = text.includes('PERMEDIT') ? 'edit' : text.includes('PERMEXEC') ? 'execute' : text.includes('PERMREAD') ? 'read' : undefined
       const location = /PERMLOC:(\S+)/.exec(text)
       // A plan submission carries the plan as assistant prose BEFORE the exit
       // ask (codebuddy shape); the host captures that prose as a revision.

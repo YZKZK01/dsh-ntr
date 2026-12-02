@@ -12,6 +12,7 @@ import type { SubagentRecord } from '../protocol-subagent.ts'
 import type { PermissionTimeoutMode } from './ui.ts'
 import type { SaveGateStatus } from './save-gate.ts'
 import type { AcpReleaseCause, AgentProcessState, AgentView, SessionView } from './views.ts'
+import type { PlanRevisionMeta } from './plans.ts'
 
 // ---- Host → browser events (`/api/acp/stream`, SSE) ----
 
@@ -20,6 +21,12 @@ export type AcpEvent =
   | { type: 'agent/notice'; agentId: string; level: 'info' | 'error'; text: string }
   | { type: 'session/created'; sessionId: string; session: SessionView }
   | { type: 'session/meta'; sessionId: string; session: SessionView }
+  /**
+   * A plan revision was captured from an `ExitPlanMode` submission. The chat
+   * row gets the revision list through `session/meta`; this frame is what lets
+   * the browser pin the card to the turn that produced it (updates on time).
+   */
+  | { type: 'plan/updated'; dshSessionId: string; revision: PlanRevisionMeta }
   | { type: 'session/closed'; sessionId: string; reason: 'closed' | 'agent-stopped' | 'agent-died' }
   | {
     /** The agent process died: the session is kept resumable, not destroyed. */

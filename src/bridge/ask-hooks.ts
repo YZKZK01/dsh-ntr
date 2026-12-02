@@ -11,8 +11,8 @@
  * broadcast/persist seams so this stays free of bridge internals.
  */
 import type { AcpEvent } from '../protocol.ts'
-import { isPlanExitToolName } from '../protocol.ts'
-import { answerOnlyRefusal } from './answer-only.ts'
+import { isPlanExitToolName, planRevisionMeta } from '../protocol.ts'
+import { answerOnlyDecision } from './answer-only.ts'
 import { capturePlanRevision } from './plan-document.ts'
 import type { LiveSession } from './live-session.ts'
 
@@ -37,14 +37,19 @@ export function interceptModeAsk(
   options: readonly { optionId: string; name?: string; kind?: string }[],
 ): { outcome: { outcome: 'selected'; optionId: string } | { outcome: 'cancelled' } } | undefined {
   if (session.answerOnly === true) {
-    const refusal = answerOnlyRefusal(toolName, options)
-    host.broadcast({ type: 'agent/notice', agentId: host.agentId, level: 'info', text: refusal.notice })
-    host.broadcast({ type: 'permission/expired', sessionId: session.sessionId, toolCall, timeoutMs: 0, outcome: refusal.outcome })
-    return refusal.response
+    const decision = answerOnlyDecision(toolName, toolCall, options)
+    if (decision.notice !== undefined) {
+      host.broadcast({ type: 'agent/notice', agentId: host.agentId, level: 'info', text: decision.notice })
+      host.broadcast({ type: 'permission/expired', sessionId: session.sessionId, toolCall, timeoutMs: 0, outcome: decision.outcome })
+    }
+    return decision.response
   }
   if (isPlanExitToolName(toolName)) {
     const revision = capturePlanRevision(session, toolCall, session.transcript.since(0))
     if (revision !== undefined) {
+      if (session.dshSessionId !== undefined) {
+        host.broadcast({ type: 'plan/updated', dshSessionId: session.dshSessionId, revision: planRevisionMeta(revision) })
+      }
       host.sessionsDirty()
       host.publishMeta(session)
     }

@@ -59,6 +59,12 @@ describe('answer-only mode and captured plans (mock agent)', () => {
     // Refused host-side: no card frame, and the agent got its reject option.
     expect(events.slice(since).some(event => event.type === 'permission/request')).toBe(false)
     expect(echo).toContain('perm=reject1')
+
+    // A harmless READ ask is allowed: the task must finish, not die at a gate.
+    const sinceRead = events.length
+    const readEcho = await turn('PERMREAD read only')
+    expect(events.slice(sinceRead).some(event => event.type === 'permission/request')).toBe(false)
+    expect(readEcho).toContain('perm=allow1')
   }, 40_000)
 
   it('captures an ExitPlanMode submission as a plan revision readable through plan-get', async () => {

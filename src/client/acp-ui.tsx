@@ -842,13 +842,14 @@ const STYLE = `
 .ntr-acp-menu-title { flex: 1; }
 .ntr-acp-menu-spin { opacity: 0.5; }
 .ntr-acp-menu-note { padding: 0 10px 6px; font-size: 11px; color: var(--dsw-alias-label-secondary, #6b7280); line-height: 1.5; }
-/* Compact picker (the mode menu): same size class as the old inline mode
-   popover — no header, narrower, tighter rows. */
-.ntr-acp-menu.is-compact { width: min(280px, 100%); max-height: min(360px, 60vh); }
+/* Compact picker (the mode menu): restore the exact geometry of the old inline
+   mode popover (git b8b5e82) — left-docked under the chip, 200–280px, tight
+   rows, no header. The shared overlay still owns stacking (one popup). */
+.ntr-acp-menu.is-compact { left: 0; bottom: calc(100% + 6px); width: auto; min-width: 200px; max-width: 280px; max-height: 320px; padding: 4px; gap: 1px; overflow-y: auto; }
 .ntr-acp-menu.is-compact .ntr-acp-menu-head { display: none; }
-.ntr-acp-menu.is-compact .ntr-acp-menu-body { padding: 4px; max-height: min(320px, 52vh); }
-.ntr-acp-menu.is-compact .ntr-acp-menu-section { padding-top: 0; }
-.ntr-acp-menu.is-compact .ntr-acp-menu-item { padding: 5px 8px; gap: 6px; }
+.ntr-acp-menu.is-compact .ntr-acp-menu-body { padding: 0; max-height: none; }
+.ntr-acp-menu.is-compact .ntr-acp-menu-section { padding-top: 0; gap: 1px; }
+.ntr-acp-menu.is-compact .ntr-acp-menu-item { padding: 5px 8px; gap: 6px; font-size: 12px; line-height: 1.4; border-radius: 7px; }
 .ntr-acp-menu-error { margin: 0 10px 6px; padding: 6px 8px; border-radius: 6px; background: color-mix(in srgb, var(--dsw-alias-state-error-primary, #b91c1c) 12%, transparent); color: var(--dsw-alias-state-error-primary, #b91c1c); font-size: 11px; }
 .ntr-acp-menu-search { margin: 0 10px 6px; padding: 5px 8px; font: inherit; font-size: 12px; color: inherit; border: 1px solid var(--dsw-alias-border-l2, #d1d5db); border-radius: 6px; background: var(--dsw-alias-bg-layer-2, #f3f4f6); }
 .ntr-acp-menu-search:focus-visible { outline: 2px solid var(--dsw-alias-state-business-primary, #2563eb); outline-offset: 1px; }
