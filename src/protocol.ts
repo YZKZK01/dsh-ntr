@@ -192,15 +192,6 @@ export { effectiveExposedModels } from './protocol/catalog.ts'
 
 export { PLAN_MODE_ID, isPlanExitToolName } from './protocol/plan-mode.ts'
 
-// ---- Answer-only plugin mode (maps onto the agent's read-only vocabulary) ----
-
-export {
-  ANSWER_ONLY_MODE_ID,
-  answerOnlyDenyOptionId,
-  isAnswerOnlyModeId,
-  resolveReadOnlyModeId,
-} from './protocol/answer-mode.ts'
-
 // ---- Captured plan revisions (`session/plan-get`) ----
 
 export {

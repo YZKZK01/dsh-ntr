@@ -46,7 +46,8 @@ export function planAddress(dshSessionId: string, revisionId: string, title?: st
 /** Parse an address of this type; anything else answers `undefined`. */
 export function parsePlanAddress(address: string): PlanAddress | undefined {
   if (typeof address !== 'string' || !address.startsWith(ADDRESS_PREFIX)) return undefined
-  const rest = address.slice(ADDRESS_PREFIX.length)
+  // Tolerate a trailing slash (hosts may normalize resource addresses).
+  const rest = address.slice(ADDRESS_PREFIX.length).replace(/\/+$/, '')
   const parts = rest.split('/')
   if (parts.length < 2 || parts.length > 3) return undefined
   let dshSessionId: string
@@ -58,7 +59,10 @@ export function parsePlanAddress(address: string): PlanAddress | undefined {
     return undefined
   }
   if (dshSessionId === '' || revisionId === '') return undefined
-  const title = parts.length === 3 ? decodeURIComponent(parts[2] as string) : ''
+  let title = ''
+  if (parts.length === 3) {
+    try { title = decodeURIComponent(parts[2] as string) } catch { title = '' }
+  }
   return { dshSessionId, revisionId, ...(title === '' ? {} : { title }) }
 }
 

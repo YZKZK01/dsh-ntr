@@ -18,10 +18,10 @@
  */
 import { useEffect, useSyncExternalStore } from 'react'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
-import { isAnswerOnlyModeId, isPlanExitToolName } from '../protocol.ts'
+import { isPlanExitToolName } from '../protocol.ts'
 import { openAcpMenu, useAcpMenu } from './acp-ui.tsx'
 import type { AcpSessionHook } from './acp-ui.tsx'
-import { answerOnlyModeName, bilingualModeName, planApprovalHint, planApprovalPendingLabel } from './mode-labels.ts'
+import { bilingualModeName, planApprovalHint, planApprovalPendingLabel } from './mode-labels.ts'
 import { permissionsForSession } from './store.ts'
 import type { AcpStore } from './store.ts'
 
@@ -123,15 +123,13 @@ export function AcpComposerMode({ acp, sessionId, useSession }: ComposerModeProp
     ? configuredDefault
     : undefined
   const current = modeInForce(target, persisted, catalog?.mode?.currentValue ?? modes[0]?.id, shownDefault)
-  const answerOnly = isAnswerOnlyModeId(current)
   // An ExitPlanMode ask IS a mode decision: while it is parked the chip says the
-  // agent is waiting to LEAVE plan mode. Answer-only mode has no such asks (they
-  // are refused host-side), so the badge is suppressed there.
-  const pendingPlanAsk = !answerOnly && permissionsForSession(ui.permissions, dshSessionId)
+  // agent is waiting to LEAVE plan mode.
+  const pendingPlanAsk = permissionsForSession(ui.permissions, dshSessionId)
     .some(ask => isPlanExitToolName(ask.toolName))
   const preferZh = acp.prefersZh()
   const currentName = modes.find(mode => mode.id === current)?.name
-  const currentLabel = answerOnly ? answerOnlyModeName(preferZh) : bilingualModeName(current, currentName, preferZh)
+  const currentLabel = bilingualModeName(current, currentName, preferZh)
   const chipLabel = pendingPlanAsk ? `${currentLabel} · ${planApprovalPendingLabel(preferZh)}` : currentLabel
   const title = pendingPlanAsk ? `${agentModeTitle(agentId, acp)} ${planApprovalHint(preferZh)}` : agentModeTitle(agentId, acp)
   const open = menu !== null && menu.sessionId === dshSessionId && menu.kind === 'mode'

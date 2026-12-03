@@ -290,8 +290,6 @@ const PLAIN_MODEL_CHOICE = process.env.MOCK_PLAIN_MODEL_CHOICE === '1'
 const MODE_OPTION = process.env.MOCK_MODE_OPTION === '1'
 // Test knob: the FIRST session starts in this mode; later ones on 'default'.
 const FIRST_MODE = process.env.MOCK_FIRST_MODE
-// MOCK_EXTRA_MODES: extra declared mode ids (e.g. `plan`, `read-only`).
-const EXTRA_MODES = (process.env.MOCK_EXTRA_MODES ?? '').split(',').filter(id => id !== '')
 /** The declared mode surface; the `modes` answer of session/new and session/load. */
 function mockModes(currentModeId) {
   return {
@@ -299,7 +297,6 @@ function mockModes(currentModeId) {
     availableModes: [
       { id: 'default', name: 'Default' },
       { id: 'strict', name: 'Strict' },
-      ...EXTRA_MODES.map(id => ({ id, name: id })),
     ],
   }
 }
@@ -1650,7 +1647,7 @@ const app = agent({ name: 'mock-acp-agent' })
       // `PERMEDIT` / `PERMEXEC` declare the ACP tool-call kind and `PERMLOC:<path>`
       // the write locations (host access-mode mapping); `PERMPLAN` raises the
       // plan-exit ask (`ExitPlanMode` title, no restore frame after approval).
-      const kind = text.includes('PERMEDIT') ? 'edit' : text.includes('PERMEXEC') ? 'execute' : text.includes('PERMREAD') ? 'read' : undefined
+      const kind = text.includes('PERMEDIT') ? 'edit' : text.includes('PERMEXEC') ? 'execute' : undefined
       const location = /PERMLOC:(\S+)/.exec(text)
       // A plan submission carries the plan as assistant prose BEFORE the exit
       // ask (codebuddy shape); the host captures that prose as a revision.

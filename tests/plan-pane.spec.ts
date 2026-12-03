@@ -35,4 +35,15 @@ describe('plan tab addresses', () => {
     expect(parsePlanAddress('dsh-resource://ntr-plan/a/b/c/d')).toBeUndefined()
     expect(parsePlanAddress('')).toBeUndefined()
   })
+
+  it('tolerates a trailing slash and a broken title segment', () => {
+    expect(parsePlanAddress('dsh-resource://ntr-plan/session-a/r1-1/')).toEqual({
+      dshSessionId: 'session-a',
+      revisionId: 'r1-1',
+    })
+    expect(parsePlanAddress('dsh-resource://ntr-plan/session-a/r1-1/%E0%A4%A')).toEqual({
+      dshSessionId: 'session-a',
+      revisionId: 'r1-1',
+    })
+  })
 })

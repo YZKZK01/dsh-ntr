@@ -171,8 +171,6 @@ to the config file"、"adopts a deadline the settings page writes while a sessio
 - 卡片多一行 `permission-hint` 说明「批准后回到进入计划前的模式；超时按当前时限自动处理」（`src/client/mode-labels.ts` 的 `planApprovalHint`）。时限按部署配置走：当前部署为 `wait`（一直等），`abort`/`auto` 由设置页主动选择。
 - 询问挂起期间左下角 mode chip 显示「计划 · 待批准退出」并高亮；从菜单另选模式会先把这条询问按「允许一次」结算（agent 卡在它上面），再以用户的选择为准——见 [ui.md §4](./ui.md) 与 `src/bridge/plan-approval.ts`。
 
-**「仅回答（Answer only）」是插件级的只读边界**：选中后 host 把 agent 置入它自己的只读档（`plan` → `read-only`，`src/protocol/answer-mode.ts`），并在该会话期间**拒绝所有 permission ask**（含 `ExitPlanMode`）：不建 ledger 条目、不发卡，只广播 `agent/notice` + 复用的 `permission/expired` 帧（`src/bridge/ask-hooks.ts` · `interceptModeAsk`），回答用最窄的 `reject_once`，没有则 `cancelled`。因此 agent 既不能执行动作，也不能靠退出计划恢复写权限。agent 没有只读档时该行置灰、选择返回 `mode_unavailable`；resume 时只读档已不存在则清掉该 pick 并留一条 notice（fail-open，绝不静默跑成可写模式）。计划捕获在该模式下禁用（拒绝的退出请求不产生计划版本）。
-
 **设置页镜像**（`src/client/panel/permission-mirror.tsx` · `permissionLedgerCard` / `PermissionMirrorCard`）：只要 `ui.permissions` 非空就渲染可答复的跨会话列表，提示语说明「对话打开时在那边的卡片上回答；这里兜底显示其他会话的询问」。它不再是唯一入口，也不是降级路径——`approvalRouted` / `fellBackFromConversation` 已删除，`agents/list` 不再带审批能力旗标。
 
 **设置页没有权限开关**：agent 卡不再提供「权限策略 / 要不要问人」。要不要问由 agent 自己的 mode 决定，问了就一定会到人面前（显式选择 `auto` + `0` 的部署除外，它按 §2.1 代答）。

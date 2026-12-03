@@ -1,19 +1,25 @@
 /**
- * Plan UI wiring: the composer's plan card and the right-sidebar plan
- * documents.
+ * Plan UI wiring: the turn-tail plan card and the right-sidebar plan documents.
  *
  * Kept out of `index.tsx` (line ratchet): this is the optional-capability half
  * of the plan feature. The card works from the chat row alone; the document
  * pane is registered only when the host exposes the right sidebar
  * (`ctx.get('sidebarRightTabs')` / `sidebarRight`), so a deployment without it
  * keeps working instead of failing to activate.
+ *
+ * The sidebar services may arrive AFTER this plugin is applied. A one-shot
+ * `service === undefined` guard would then never register the tab type, and
+ * `openResource` would throw "no registered tab type claims" forever — exactly
+ * the "plan button does nothing" failure. Registration therefore retries on
+ * `internal/service`, and `openPlan` reports its outcome so the card can fall
+ * back to an inline preview.
  */
 import type { Context } from '@deepseek-ai/cordis'
 import type { SlotComponent } from '@deepseek-ai/dsh-client-ui-slots'
 import type { PlanRevision } from '../protocol.ts'
 import type { AcpChatInjected } from './acp-ui.tsx'
 import type { AcpStore } from './store.ts'
-import { PlanTurnCard, PlanTurnWatch } from './plan-turn.tsx'
+import { PlanTurnCard, PlanTurnWatch, type PlanOpenResult } from './plan-turn.tsx'
 import {
   PlanPane, NTR_PLAN_KIND, NTR_PLAN_PATTERN, NTR_PLAN_TAB_ID,
   parsePlanAddress, planAddress, planTabTitle, setPlanPaneServices,
@@ -21,7 +27,7 @@ import {
 
 /** Structural view of the optional right-sidebar navigation service. */
 interface SidebarRightFace {
-  openResource(address: string, options?: { kind?: string }): void
+  openResource(address: string): void
 }
 
 /** Structural view of the optional right-sidebar tab-type registry. */
@@ -73,32 +79,49 @@ export function installPlanWiring(deps: PlanWiringDeps): void {
     },
     label,
   })
-  const openPlan = (dshSessionId: string, revisionId: string, title: string): void => {
-    // Omit `kind`: the tab type claims the address by pattern, and naming a kind
-    // that is not "in force" would refuse the open. The pane body reads the
-    // address itself, so no params are needed.
-    service<SidebarRightFace>('sidebarRight')?.openResource(planAddress(dshSessionId, revisionId, title))
+  // Omit `kind`: the tab type claims the address by pattern, and naming a kind
+  // that is not "in force" would refuse the open. Throws when unclaimed → tell
+  // the card so it can show the plan inline instead of a dead button.
+  const openPlan = (dshSessionId: string, revisionId: string, title: string): PlanOpenResult => {
+    const nav = service<SidebarRightFace>('sidebarRight')
+    if (nav === undefined) return 'failed'
+    try {
+      nav.openResource(planAddress(dshSessionId, revisionId, title))
+      return 'sidebar'
+    } catch {
+      return 'failed'
+    }
   }
   ctx.effect(() => {
-    const tabs = service<SidebarTabsFace>('sidebarRightTabs')
-    if (tabs === undefined) return () => {}
-    return tabs.register({
-      id: NTR_PLAN_TAB_ID,
-      kind: NTR_PLAN_KIND,
-      patterns: [NTR_PLAN_PATTERN],
-      priority: 'extension',
-      canOpen: address => parsePlanAddress(address) !== undefined,
-      title: address => planTabTitle(address, label('计划', 'Plan')),
-    })
-  }, 'dsh-ntr: plan sidebar type')
-  ctx.effect(() => {
-    if (service<SidebarTabsFace>('sidebarRightTabs') === undefined) return () => {}
-    const slots = ctx.slots as unknown as SidebarSlots
-    return slots.inject('sidebar.right.pane.tab', () => slots.register({
-      name: 'sidebar.right.pane.tab',
-      key: NTR_PLAN_TAB_ID,
-    }, PlanPane))
-  }, 'dsh-ntr: plan sidebar body')
+    let disposeType: (() => void) | undefined
+    let disposeBody: (() => void) | undefined
+    const attach = (): void => {
+      if (disposeType !== undefined) return
+      const tabs = service<SidebarTabsFace>('sidebarRightTabs')
+      if (tabs === undefined) return
+      try {
+        disposeType = tabs.register({
+          id: NTR_PLAN_TAB_ID,
+          kind: NTR_PLAN_KIND,
+          patterns: [NTR_PLAN_PATTERN],
+          priority: 'extension',
+          canOpen: address => parsePlanAddress(address) !== undefined,
+          title: address => planTabTitle(address, label('计划', 'Plan')),
+        })
+        const slots = ctx.slots as unknown as SidebarSlots
+        disposeBody = slots.inject('sidebar.right.pane.tab', () => slots.register({
+          name: 'sidebar.right.pane.tab',
+          key: NTR_PLAN_TAB_ID,
+        }, PlanPane))
+      } catch {
+        disposeBody?.(); disposeBody = undefined
+        disposeType?.(); disposeType = undefined
+      }
+    }
+    const stopService = ctx.on('internal/service', attach)
+    attach()
+    return () => { stopService(); disposeBody?.(); disposeType?.() }
+  }, 'dsh-ntr: plan sidebar type + body')
   // The chat-turn watcher reports the latest turn (plan-card anchoring); it
   // renders nothing, riding the session-scoped overlay seat for `useChat`.
   ctx.effect(() => ctx.slots.inject('conversation.input.overlay', () => ctx.slots.register({
@@ -119,7 +142,7 @@ export function installPlanWiring(deps: PlanWiringDeps): void {
         const dshSessionId = String(sessionId)
         return {
           ...chatFace(sessionId),
-          openPlan: (revisionId: string, title: string) => { openPlan(dshSessionId, revisionId, title) },
+          openPlan: (revisionId: string, title: string) => openPlan(dshSessionId, revisionId, title),
         }
       },
     }, PlanTurnCard))

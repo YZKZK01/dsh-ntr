@@ -82,8 +82,3 @@ export function planApprovalHint(preferZh: boolean): string {
   if (preferZh) return '批准后离开计划模式，回到进入计划前的模式；超时按当前时限自动处理。'
   return 'Approving leaves plan mode and restores the mode you were in before it; an unanswered ask is settled by the current deadline.'
 }
-
-/** The chip/menu label of the plugin-level answer-only mode. */
-export function answerOnlyModeName(preferZh: boolean): string {
-  return preferZh ? '仅回答' : 'Answer only'
-}

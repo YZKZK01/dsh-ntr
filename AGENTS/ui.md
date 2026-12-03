@@ -82,7 +82,6 @@ NTR 底座（`conversation.input.model`，`AcpSessionControls`）**只作首轮�
 
 注册在 `conversation.input.left`（`src/client/composer-mode.tsx`），调用 agent 自己的 `session/set_mode`。控件是**原生样式的 chip**：chip 显示当前模式名，点开由**统一 composer 浮层**（`conversation.input.overlay`，`AcpMenuKind = 'mode'`，菜单模型在 `mode-menu.ts`）列出 agent 发布的**全部**模式（codebuddy 7 档），当前项带勾；行文案中英双语（`接受编辑（Accept Edits）`），不显示长描述（用户决策：菜单不是说明书）。菜单与 agent / model / thought / advanced 菜单**同一套 open 状态**：打开一个即关闭另一个，且与 agent 名牌、dock 卡片同在浮层序里——这是修掉「模式弹层和别的层叠压/同时出现」的根因。
 
-- **仅回答（Answer only）是插件级 pick**：持久化值为 `ntr:answer-only`，host 把它解析成 agent 自己的只读档（`plan` → `read-only`，没有则菜单置灰），并在该模式期间拒绝**所有**提权请求（含 `ExitPlanMode`），详见 [permissions.md §3](./permissions.md)。chip 显示「仅回答」；普通模式切回即退出。
 - **不写说明性 caption**（保留旧决策的意图：agent 自己的 mode 名自解释），但 chip 必须显示模式名——它还要承载「待批准退出」这一状态；完整解释留在 `title` / `aria-label`（可访问性不能删）。中文界面优先 `mode-labels.ts` 的译名，未知 id 回落 agent 名（不发明模式）。
 - **agent 发布的其它标签同样双语**：高级选项与思考等级的名称/描述走 `src/client/config-labels.ts`（`沙箱（Sandbox）`、`命令在沙箱内运行…`），与权限卡同一「保留 agent 原文 + 补中文」契约；未知标签原样显示。
 - **选项不依赖活会话**：先取活会话的 `modes`，没有时回落 `agent/catalog` 的 `mode`（探测来的 `category: 'mode'` select，与 `session/new` 同源）。

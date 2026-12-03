@@ -42,7 +42,7 @@ import type {
   SessionView,
 } from '../protocol.ts'
 import { applySessionMode, settleApprovedPlanAsk } from './plan-approval.ts'
-import { interceptModeAsk } from './ask-hooks.ts'
+import { capturePlanAsk } from './ask-hooks.ts'
 import { mergeUsageSample } from '../usage.ts'
 import {
   PLUGIN_VERSION,
@@ -1843,15 +1843,13 @@ export class AgentBridge {
     // An ask is the agent speaking, not silence: the stall watchdog measures
     // from here, and the pending ask exempts the session anyway.
     session.lastAgentActivityAt = Date.now()
-    // Plugin-level modes own some asks before the card path (answer-only
-    // refuses everything; a plan submission is captured — see `ask-hooks.ts`).
-    const intercepted = interceptModeAsk({
-      agentId: this.def.id,
+    // Capture an ExitPlanMode submission into the plan revision history before
+    // the ask continues into the normal ledger/card path (see `ask-hooks.ts`).
+    capturePlanAsk({
       broadcast: event => this.hub.broadcast(event),
       publishMeta: liveSession => this.publishMeta(liveSession),
       sessionsDirty: () => this.onSessionsDirty?.(),
-    }, session, toolCall, permissionToolName(toolCall), options)
-    if (intercepted !== undefined) return intercepted
+    }, session, toolCall, permissionToolName(toolCall))
     // Read ONCE at ask start: a delegation policy on THIS session outranks the
     // bridge knobs; the pair then sticks even if settings rewrite mid-flight.
     const mode = session.permissionPolicy?.mode ?? this.permissionTimeoutMode

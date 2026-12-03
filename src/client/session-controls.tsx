@@ -1075,8 +1075,6 @@ export function AcpSessionMenu(props: AcpClusterProps) {
       } else if (sectionId === 'thought') {
         await acp.setChatSessionEffort(sessionId, itemId === 'provider-default' ? undefined : itemId, agentId)
       } else if (sectionId === 'mode') {
-        // The agent's own modes AND the plugin-level answer-only pick both land
-        // here; the host resolves the synthetic one onto a read-only agent mode.
         await acp.setChatSessionMode(sessionId, itemId, agentId)
       } else if (sectionId.startsWith('config:')) {
         // One section per extra option; the id after the prefix names the

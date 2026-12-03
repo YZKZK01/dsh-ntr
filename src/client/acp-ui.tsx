@@ -1214,14 +1214,17 @@ html[data-ntr-acp] [data-turn-tail] button[aria-label="Remove rating"] {
 .ntr-acp-subagent-detail-kind { flex: none; font-size: 11px; padding: 0 6px; border-radius: 4px; background: var(--dsw-alias-bg-layer-2, #f3f4f6); color: var(--dsw-alias-label-secondary, #6b7280); font-family: var(--ds-font-family-code, monospace); }
 .ntr-acp-subagent-detail-entry-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ntr-acp-subagent-detail-thought { color: var(--dsw-alias-label-secondary, #6b7280); }
-/* ---- Plan card (conversation.input.dock, plan-dock.tsx) ---- */
-.ntr-plan-card { box-sizing: border-box; width: calc(100% - var(--dsh-composer-side-clearance, 16px) - var(--dsh-composer-side-clearance, 16px)); max-width: var(--dsh-composer-card-max-width, 920px); margin: 0 auto; display: flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid var(--dsw-alias-border-l2, #d1d5db); border-radius: 10px; background: var(--dsw-alias-bg-layer-1, #fff); font-size: 12px; line-height: 1.5; }
+/* ---- Plan card (turn tail, plan-turn.tsx) ---- */
+.ntr-plan-card { box-sizing: border-box; width: 100%; margin: 6px 0 2px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid var(--dsw-alias-border-l2, #d1d5db); border-radius: 10px; background: var(--dsw-alias-bg-layer-1, #fff); font-size: 12px; line-height: 1.5; }
 .ntr-plan-icon { flex: none; color: var(--dsw-alias-state-business-primary, #2563eb); }
 .ntr-plan-title { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .ntr-plan-meta { flex: none; color: var(--dsw-alias-label-secondary, #6b7280); font-size: 11px; }
 .ntr-plan-version { flex: none; max-width: 220px; font: inherit; font-size: 11px; padding: 2px 4px; border-radius: 6px; border: 1px solid var(--dsw-alias-border-l2, #d1d5db); background: transparent; color: inherit; }
 .ntr-plan-open { flex: none; font: inherit; font-size: 12px; padding: 3px 10px; border-radius: 7px; border: 1px solid var(--dsw-alias-border-l2, #d1d5db); background: var(--dsw-alias-bg-layer-2, #f3f4f6); color: inherit; cursor: pointer; }
-.ntr-plan-open:hover { background: var(--dsw-alias-interactive-bg-active, #0000000d); }
+.ntr-plan-open:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-active, #0000000d); }
+.ntr-plan-open:disabled { opacity: 0.55; cursor: default; }
+.ntr-plan-inline { flex: 1 1 100%; min-width: 0; max-height: 420px; overflow: auto; padding: 8px 2px 2px; border-top: 1px solid var(--dsw-alias-border-l2, #d1d5db); font-size: 13px; line-height: 1.7; }
+.ntr-plan-inline.is-empty { color: var(--dsw-alias-label-secondary, #6b7280); font-size: 12px; }
 .ntr-plan-dismiss { flex: none; font: inherit; font-size: 14px; line-height: 1; padding: 2px 6px; border: 0; border-radius: 6px; background: transparent; color: var(--dsw-alias-label-secondary, #6b7280); cursor: pointer; }
 .ntr-plan-dismiss:hover { background: var(--dsw-alias-interactive-bg-active, #0000000d); }
 /* ---- Plan document pane (sidebar.right.pane.tab, plan-pane.tsx) ---- */

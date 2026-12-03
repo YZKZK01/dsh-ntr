@@ -57,18 +57,11 @@ export interface LiveSession {
   /**
    * Plan revisions captured from plan mode (oldest first, newest last).
    *
-   * Captured when the agent submits its plan (`ExitPlanMode` ask) while NOT in
-   * answer-only mode; persisted with the chat-session record so the browser can
-   * show a versioned plan card and reopen any version in the sidebar.
+   * Captured when the agent submits its plan (`ExitPlanMode` ask); persisted
+   * with the chat-session record so the browser can show a versioned plan card
+   * and reopen any version in the sidebar.
    */
   plans?: PlanRevision[]
-  /**
-   * The plugin-level answer-only mode is in force: the agent was put in its
-   * read-only mode and every permission ask is refused (see `answer-mode.ts`).
-   * Transient by design: the persisted pick (`AcpConversationChoice.mode` =
-   * `ntr:answer-only`) is re-applied on resume, which restores this flag.
-   */
-  answerOnly?: boolean
   usage?: SessionView['usage']
   /**
    * The plugin's own measurable burst aggregate over this ACP session's turns
