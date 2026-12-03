@@ -44,7 +44,7 @@ agent 因配额拒绝本轮时，`conversation.input.dock` 的第三条目 `Quot
 NTR 计划模式产出计划后，输入框上方出现 `PlanDock`（`src/client/plan-dock.tsx`，order 5）：最新版标题 + `计划 · vN · Markdown` + `打开`，多版本时带版本下拉；`×` 只隐藏当前版本（sessionStorage 按 dshSessionId 记 id），新版本自动重新出现。**不自动打开侧栏**（用户决策）。打开/切版本走 `openPlan(revisionId, title)`（`src/client/plan-wiring.ts`），把 `dsh-resource://ntr-plan/<dshSessionId>/<revisionId>/<title>` 交给 `ctx.sidebarRight.openResource`。
 
 - **版本化**：host 在 `ExitPlanMode` 询问出现时捕获计划（`src/bridge/plan-document.ts`：ask 参数 → 本轮连续助手正文 → ACP plan 条目清单兜底），同一 markdown 去重；每会话最多 `PLAN_HISTORY_LIMIT`(10) 版、单版 ≤64KB、总量 ≤512KB，超限淘汰最旧版本。全量正文持久化在 `agents.json` 的 `chatSessions[].plans`，`SessionView` / `ChatSessionView` 只下发元数据；正文经新 RPC `session/plan-get` 按 `(dshSessionId, revisionId)` 读取，已清理的版本返回空、文档页显示「已清理」。
-- **侧栏 tab 是可选宿主能力**：`plan-wiring.ts` 只有 `ctx.get('sidebarRightTabs')` 存在时才注册 `ntr-plan` 类型与 `sidebar.right.pane.tab` 键位；缺侧栏的宿主上卡片仍在，只是打开无目标。tab 类型 `priority: 'extension'`、pattern 只认 `dsh-resource://ntr-plan/**`，与原生 plan/文件预览互不抢占。
+- **侧栏 tab 是可选宿主能力，注册会等它就绪**：`plan-wiring.ts` 在 `ctx.get('sidebarRightTabs')` 可用时注册 `ntr-plan` 类型与 `sidebar.right.pane.tab` 键位，并订阅 `internal/service` 在侧栏晚于插件加载时补注册——一次性 `undefined` guard 会让类型永远缺失、`openResource` 抛 "no registered tab type claims"（表现为「打开按钮没反应」）。`openResource` 的异常必须捕获：失败时卡片切到**内联 Markdown 预览**（`session/plan-get` + `MarkdownText`），按钮显示 `打开 / 已打开 / 读取中…` 三态。tab 类型 `priority: 'extension'`、pattern 只认 `dsh-resource://ntr-plan/**`，与原生 plan/文件预览互不抢占。
 - **计划正文用宿主 Markdown 渲染器**（`MarkdownText`，代码块可复制；mermaid 围栏由已安装的 mermaid 插件在同一容器里渲染）；旧宿主没有该导出时退化为 `<pre>` 原文，不白屏。
 - `session/meta` 携带 plans 元数据，浏览器 `withSessionPlans`（`src/client/store/plan-sync.ts`）实时补进 chat 行，卡片无需等下一次 `chat-list`。
 
